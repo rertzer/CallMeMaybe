@@ -2,19 +2,23 @@ from llm_sdk import Small_LLM_Model as SLM
 import math
 import random as rdm
 
-TOP_NB = 5
+TOP_NB = 5 
 
 def softmax(element: float, total: float) -> float:
-    return math.exp(element)/total
+    return temp_exp(element)/total
+
+
+def temp_exp(nb: float) ->float:
+    TEMP = 0.8 
+    return math.exp(nb/TEMP)
 
 def sum_of_exp(elements: list[float]) -> float:
-    elementsExp = [math.exp(e) for e in elements]
+    elementsExp = [temp_exp(e) for e in elements]
     return sum(elementsExp)
 
 def softmax_for_all(logits: list[float]) -> list[float]:
     sums = sum_of_exp(logits)
     soft = [softmax(i, sums) for i in logits]
-    print(soft)
     return soft
 
 def get_topi(logits: list[float]) -> tuple[list[int], list[float]]:
@@ -37,17 +41,32 @@ def get_magic_number(probaList: list[float]) -> int:
     n = rdm.random()
     pre = 0
     for i, val in enumerate(probaList):
+        # print(f"index: {i}, pre: {pre}, n: {n}")
         pre += val
-        if pre < n:
+        if pre > n:
             return i
+    print("OOOPS!")
     return -1
 
 
-prompt_prefix = "You are a very clever AI assistant. Following is the query of a user. Answer it. "
-user_prompt = input("What can I do for you? ")
+prompt_prefix = "You are a helpful and accurate assistant.\n" \
+"Your task is to answer the user's questions clearly and correctly.\n" \
+"\n" \
+"Instructions:\n" \
+"1. Understand the user's question.\n" \
+"2. Answer directly and concisely.\n" \
+"3. For mathematical questions, calculate the answer carefully.\n" \
+"4. Show the calculation when appropriate.\n" \
+"5. Do not invent information.\n" \
+"6. If you do not know the answer, say \"I don't know.\"\n" \
+"7. Use simple and easy-to-understand language.\n\n" \
+"Always provide a clear answer.\n" \
+"User: What is the sum of 2 and 3?\nAssistant: " \
 
+# user_prompt = input("What can I do for you? ")
+user_prompt = "What is the sum of 42 and -3?\nAnswer:"
 qwen = SLM()
-tensor = qwen.encode(prompt_prefix + user_prompt)
+tensor = qwen.encode(prompt_prefix)
 tensor = tensor.tolist()
 # print(qwen.decode(tensor))
 tensor = tensor[0]
@@ -57,12 +76,16 @@ tensor = tensor[0]
 # print(len(logits))
 
 txt = ""
-for t in range(200):
+for t in range(20):
 
     logits = qwen.get_logits_from_input_ids(tensor)
     topi, top = get_topi(logits)
     txt = qwen.decode(tensor)
-    tensor.append(topi[get_magic_number(softmax_for_all(top))])
+    soft = softmax_for_all(top)
+    for index, value in zip(topi, soft):
+        word = qwen.decode(index)
+        print(f"{word}: {value}") 
+    tensor.append(topi[get_magic_number(soft)])
 
 print(txt)
 

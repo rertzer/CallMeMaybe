@@ -2,14 +2,14 @@ from llm_sdk import Small_LLM_Model as SLM
 import math
 import random as rdm
 
-TOP_NB = 5 
+TOP_NB = 12 
 
 def softmax(element: float, total: float) -> float:
     return temp_exp(element)/total
 
 
 def temp_exp(nb: float) ->float:
-    TEMP = 0.8 
+    TEMP = 1 
     return math.exp(nb/TEMP)
 
 def sum_of_exp(elements: list[float]) -> float:
@@ -49,19 +49,76 @@ def get_magic_number(probaList: list[float]) -> int:
     return -1
 
 
-prompt_prefix = "You are a helpful and accurate assistant.\n" \
-"Your task is to answer the user's questions clearly and correctly.\n" \
-"\n" \
-"Instructions:\n" \
-"1. Understand the user's question.\n" \
-"2. Answer directly and concisely.\n" \
-"3. For mathematical questions, calculate the answer carefully.\n" \
-"4. Show the calculation when appropriate.\n" \
-"5. Do not invent information.\n" \
-"6. If you do not know the answer, say \"I don't know.\"\n" \
-"7. Use simple and easy-to-understand language.\n\n" \
-"Always provide a clear answer.\n" \
-"User: What is the sum of 2 and 3?\nAssistant: " \
+prompt_prefix ="""
+You are a helpful and accurate agent.
+Your task is to answer the user's questions by calling the appropriate function based on its description with the appropriate parameters in JSON format.
+Here the functions and formats you should use:
+
+{
+"name": "fn_add_numbers",
+"description": "Add two numbers together and return their sum.",
+"parameters": {
+"a": {
+"type": "number"
+},
+"b": {
+"type": "number"
+}
+},
+"returns": {
+"type": "number"
+}
+},
+{
+"name": "fn_greet",
+"description": "Generate a greeting message for a person by name.",
+"parameters": {
+"name": {
+"type": "string"
+}
+},
+"returns": {
+"type": "string"
+}
+},
+{
+"name": "fn_reverse_string",
+"description": "Reverse a string and return the reversed result.",
+"parameters": {
+"s": {
+"type": "string"
+}
+},
+"returns": {
+"type": "string"
+}
+} \
+Here exemples of output format you should use:
+{
+"prompt": "What is the sum of 2 and 3?",
+"name": "fn_add_numbers",
+"parameters": {"a": 2.0, "b": 3.0}
+},
+{
+"prompt": "Reverse the string 'hello'",
+"name": "fn_reverse_string",
+"parameters": {"s": "hello"}
+}
+
+Here the user prompt you will answer: "What is the sum of 4 and 5?"
+Answer:
+"""
+
+# "Instructions:\n" \
+# "1. Understand the user's question.\n" \
+# "2. Answer directly and concisely.\n" \
+# "3. For mathematical questions, calculate the answer carefully.\n" \
+# "4. Show the calculation when appropriate.\n" \
+# "5. Do not invent information.\n" \
+# "6. If you do not know the answer, say \"I don't know.\"\n" \
+# "7. Use simple and easy-to-understand language.\n\n" \
+# "Always provide a clear answer.\n" \
+# "User: What is the sum of 2 and 3?\nAssistant: " \
 
 # user_prompt = input("What can I do for you? ")
 user_prompt = "What is the sum of 42 and -3?\nAnswer:"
@@ -76,7 +133,7 @@ tensor = tensor[0]
 # print(len(logits))
 
 txt = ""
-for t in range(20):
+for t in range(120):
 
     logits = qwen.get_logits_from_input_ids(tensor)
     topi, top = get_topi(logits)
@@ -84,7 +141,7 @@ for t in range(20):
     soft = softmax_for_all(top)
     for index, value in zip(topi, soft):
         word = qwen.decode(index)
-        print(f"{word}: {value}") 
+        #print(f"{word}: {value}") 
     tensor.append(topi[get_magic_number(soft)])
 
 print(txt)

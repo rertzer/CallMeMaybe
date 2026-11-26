@@ -1,12 +1,8 @@
 INSTALL_DIR_UV = /tmp/uv/
 
-
 export UV_CACHE_DIR=$(INSTALL_DIR_UV)cache
 export UV_TOOL_DIR=$(INSTALL_DIR_UV)tools
 export UV_TOOL_BIN_DIR=$(INSTALL_DIR_UV)bin
-
-
-
 
 install:
 	uv sync	 
@@ -38,3 +34,6 @@ lint-strict:
 
 test:
 	uv add pydantic
+
+titi:
+	uv run python src/titi.py

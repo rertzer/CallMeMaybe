@@ -13,7 +13,9 @@ def sum_of_exp(elements: list[float]) -> float:
 
 def softmax_for_all(logits: list[float]) -> list[float]:
     sums = sum_of_exp(logits)
-    return [softmax(i, sums) for i in logits]
+    soft = [softmax(i, sums) for i in logits]
+    print(soft)
+    return soft
 
 def get_topi(logits: list[float]) -> tuple[list[int], list[float]]:
     top = [-math.inf] * TOP_NB 
@@ -28,7 +30,7 @@ def get_topi(logits: list[float]) -> tuple[list[int], list[float]]:
                 if val < min :
                     min = val
                     si = i
-    #print(f"{softmax_for_all(top)}, sum :{sum(softmax_for_all(top))}")
+    # print(f"{softmax_for_all(top)}, sum :{sum(softmax_for_all(top))}")
     return (topi, top)
 
 def get_magic_number(probaList: list[float]) -> int:
@@ -41,8 +43,11 @@ def get_magic_number(probaList: list[float]) -> int:
     return -1
 
 
+prompt_prefix = "You are a very clever AI assistant. Following is the query of a user. Answer it. "
+user_prompt = input("What can I do for you? ")
+
 qwen = SLM()
-tensor = qwen.encode("Once upon")
+tensor = qwen.encode(prompt_prefix + user_prompt)
 tensor = tensor.tolist()
 # print(qwen.decode(tensor))
 tensor = tensor[0]

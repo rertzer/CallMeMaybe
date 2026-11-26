@@ -6,6 +6,8 @@ export UV_TOOL_DIR=$(INSTALL_DIR_UV)tools
 export UV_TOOL_BIN_DIR=$(INSTALL_DIR_UV)bin
 
 
+
+
 install:
 	uv sync	 
 	@echo "Call Me Maybe Installed" 
@@ -35,6 +37,4 @@ lint-strict:
 	mypy  src/ --strict
 
 test:
-	echo $(INSTALL_DIR_UV)cache
-	env | grep UV_CACHE_DIR
-
+	uv add pydantic

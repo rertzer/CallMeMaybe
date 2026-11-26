@@ -1,2 +1,12 @@
+from .harness import Harness
+# Retrieve Prompt
 
-print("Call Me, maybe")
+prompt :str = "Once upon a time"
+
+
+# Init Harness
+
+harness = Harness(prompt=prompt)
+
+
+print(harness.getResponse())

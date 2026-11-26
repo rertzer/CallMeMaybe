@@ -105,7 +105,7 @@ Here exemples of output format you should use:
 "parameters": {"s": "hello"}
 }
 
-Here the user prompt you will answer: "What is the sum of 4 and 5?"
+Here the user prompt you will answer: "What is the sum of 42 and -3?"
 Answer:
 """
 

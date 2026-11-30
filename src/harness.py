@@ -7,8 +7,8 @@ from llm_sdk import Small_LLM_Model as SLM
 
 class Harness(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
-    prompt: str = "Hello, How are you today?"
-    prompt_embeddings: list[int]
+    prompt: str = ""
+    prompt_embeddings: list[int] = []
     llm: SLM = SLM() 
     K: int = 6
 
@@ -17,15 +17,15 @@ class Harness(BaseModel):
 
     def run(self):
         self.encodePrompt()
-        for t in range(42):
+        for _ in range(42):
             token = self.getNextToken()
             self.prompt_embeddings.append(token)
-        print(self.llm.decode(self.prompt_embeddings))
+        self.prompt = self.llm.decode(self.prompt_embeddings)
 
     def encodePrompt(self):
         tensor :torch.Tensor= self.llm.encode(self.prompt)
         prompt_embeddings = tensor.tolist()
-        prompt_embeddings = prompt_embeddings[0]
+        self.prompt_embeddings = prompt_embeddings[0]
 
     def getNextToken(self) -> int:
         logits = self.llm.get_logits_from_input_ids(self.prompt_embeddings)

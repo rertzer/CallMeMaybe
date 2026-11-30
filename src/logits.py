@@ -1,0 +1,54 @@
+import math
+import random
+from pydantic import BaseModel
+
+class Logits(BaseModel):
+    all_logits: list[float] = []
+    top_k: list[tuple[int, float]] = [] 
+    K: int = 6
+
+    def setAllLogits(self, logits: list[float]) -> None:
+        self.all_logits = logits
+
+    def selectNextToken(self, logits: list[float] ) -> int:
+        top_k = self.getTopKLogits(logits)
+        top_k = self.softmax(top_k)
+        return self.pickNextToken(top_k)
+
+    def getTopKLogits(self, logits:list[float] )->list[tuple[int, float]]:
+        top_k: list[tuple[int, float]] = [(-1, -math.inf)] * self.K
+        min_index  = 0
+
+        for index, value in enumerate(logits):
+            if top_k[min_index][1] < value:
+                top_k[min_index] = (index, value)
+                min_index = self.resetMinIndex(top_k)
+        return top_k
+
+    def resetMinIndex(self, top_k: list[tuple[int, float]]) -> int:
+        min_val = math.inf
+        min_index = -1
+        for index, item in enumerate(top_k):
+            if item[1] < min_val:
+                min_val = item[1] 
+                min_index = index
+        return min_index
+
+    def softmax(self, logits: list[tuple[int, float]]) -> list[tuple[int, float]]:
+        norm_factor = sum([self.soft_exp(x) for x in logits]) 
+        return [(x[0], self.soft_exp(x)/norm_factor) for x in logits]
+
+    def soft_exp(self, logit : tuple[int, float]) -> float:
+        TEMP = 1
+        return math.exp(logit[1]/ TEMP)
+
+    def pickNextToken(self, top_k: list[tuple[int, float]]) -> int:
+        happy_number = random.random()
+        cumul = 0
+
+        for item in top_k:
+            cumul += item[1]
+            if cumul > happy_number:
+                return item[0] 
+        return -1
+

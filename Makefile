@@ -9,7 +9,7 @@ install:
 	@echo "Call Me Maybe Installed" 
 
 run:
-	@uv run python -m src
+	@uv run python -m src $(ARGS)
 
 debug:
 	uv run python -m pdb -m src

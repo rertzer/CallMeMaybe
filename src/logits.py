@@ -6,6 +6,8 @@ class Logits(BaseModel):
     all_logits: list[float] = []
     top_k: list[tuple[int, float]] = [] 
     K: int = 6
+    TOKEN_INDEX : int = 0 
+    TOKEN_VALUE:  int = 1
 
     def setAllLogits(self, logits: list[float]) -> None:
         self.all_logits = logits
@@ -20,7 +22,7 @@ class Logits(BaseModel):
         min_index  = 0
 
         for index, value in enumerate(logits):
-            if top_k[min_index][1] < value:
+            if top_k[min_index][self.TOKEN_VALUE] < value:
                 top_k[min_index] = (index, value)
                 min_index = self.resetMinIndex(top_k)
         return top_k
@@ -29,8 +31,8 @@ class Logits(BaseModel):
         min_val = math.inf
         min_index = -1
         for index, item in enumerate(top_k):
-            if item[1] < min_val:
-                min_val = item[1] 
+            if item[self.TOKEN_VALUE] < min_val:
+                min_val = item[self.TOKEN_VALUE] 
                 min_index = index
         return min_index
 
@@ -40,15 +42,15 @@ class Logits(BaseModel):
 
     def soft_exp(self, logit : tuple[int, float]) -> float:
         TEMP = 1
-        return math.exp(logit[1]/ TEMP)
+        return math.exp(logit[self.TOKEN_VALUE]/ TEMP)
 
     def pickNextToken(self, top_k: list[tuple[int, float]]) -> int:
         happy_number = random.random()
         cumul = 0
 
         for item in top_k:
-            cumul += item[1]
+            cumul += item[self.TOKEN_VALUE]
             if cumul > happy_number:
-                return item[0] 
+                return item[self.TOKEN_INDEX] 
         return -1
 

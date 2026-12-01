@@ -19,7 +19,6 @@ class Harness(BaseModel):
         for _ in range(442):
             token = self.getNextToken()
             print(self.llm.decode([token]), end="")
-            from pydantic import ConfigDict
             self.prompt_embeddings.append(token)
         self.prompt = self.llm.decode(self.prompt_embeddings)
 

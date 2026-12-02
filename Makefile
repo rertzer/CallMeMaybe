@@ -1,4 +1,4 @@
-INSTALL_DIR_UV = /tmp/uv/
+INSTALL_DIR_UV = /$(HOME)/goinfre/uv/
 
 export UV_CACHE_DIR=$(INSTALL_DIR_UV)cache
 export UV_TOOL_DIR=$(INSTALL_DIR_UV)tools

@@ -22,8 +22,9 @@ try:
     inputs = gd.get_inputs(files.input)
     functions = gd.get_functions(files.functions_definition)
 
-    print(inputs)
-    print (functions)
+    harness = Harness(inputs=inputs, functions=functions)
+    harness.run()
+    # print(harness.getResponse())
 except (
     FileNotFoundError,
     PermissionError,
@@ -36,11 +37,3 @@ except (
     sys.exit(1)
 
 
-# Init Harness
-# print(prompt)
-# transfer file content to Harness
-#harness = Harness(prompt=prompt)
-#harness.run()
-
-
-# print(harness.getResponse())

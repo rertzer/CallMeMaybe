@@ -3,20 +3,28 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from llm_sdk import Small_LLM_Model as SLM 
 from .logits import Logits
+from .getdata import InputData
+from .getdata import FunctionsData
+from .prompt import build_prompt
 
 class Harness(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
-    prompt: str = ""
+    inputs: InputData
+    functions: FunctionsData
+    prompt: str = "Tell Me a Tale full of Death and Furry"
     prompt_embeddings: list[int] = []
     llm: SLM = SLM() 
     logits: Logits = Logits()
+
 
     def getResponse(self) -> str:
         return self.prompt
 
     def run(self):
+        self.prompt = build_prompt(self.functions, self.inputs[1]["prompt"])
+        print(self.prompt)
         self.encodePrompt()
-        for _ in range(442):
+        for _ in range(84):
             token = self.getNextToken()
             print(self.llm.decode([token]), end="")
             self.prompt_embeddings.append(token)

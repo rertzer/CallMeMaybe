@@ -1,5 +1,7 @@
 import argparse
+import json
 import sys
+from . import getdata as gd
 from .arguments import parse_arguments
 from .harness import Harness
 
@@ -14,6 +16,24 @@ files: argparse.Namespace = parse_arguments()
 print("Functions definition:", files.functions_definition)
 print("Input file:", files.input)
 print("Output file:", files.output)
+
+
+try:
+    inputs = gd.get_inputs(files.input)
+    functions = gd.get_functions(files.functions_definition)
+
+    print(inputs)
+    print (functions)
+except (
+    FileNotFoundError,
+    PermissionError,
+    UnicodeDecodeError,
+    ValueError,
+    KeyError,
+    json.JSONDecodeError,
+) as e:
+    print(f"Error : {e}", file=sys.stderr)
+    sys.exit(1)
 
 
 # Init Harness

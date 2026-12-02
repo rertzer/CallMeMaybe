@@ -22,7 +22,7 @@ def parse_arguments()-> argparse.Namespace:
         "--output",
         type=str,
         required=False,
-        default="data/outpout/function_calling_results.json/",
+        default="data/outpout/function_calling_results.json",
         help="Path to the output file"
     )
 

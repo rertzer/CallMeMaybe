@@ -22,7 +22,7 @@ class Harness(BaseModel):
 
     def run(self):
         self.prompt = build_prompt(self.functions, self.inputs[1]["prompt"])
-        print(self.prompt)
+        print(f"Prompt: {self.prompt}")
         self.encodePrompt()
         for _ in range(84):
             token = self.getNextToken()

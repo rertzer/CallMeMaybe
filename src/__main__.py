@@ -5,10 +5,6 @@ from . import getdata as gd
 from .arguments import parse_arguments
 from .harness import Harness
 
-# Retrieve Prompt
-
-prompt :str = "You are a very imaginative story teller. Tell a feary tale to my teddy bear Peter.\nThe story: Once upon a time"
-
 
 files: argparse.Namespace = parse_arguments()
 

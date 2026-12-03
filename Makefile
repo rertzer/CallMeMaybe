@@ -1,8 +1,11 @@
-INSTALL_DIR_UV = /$(HOME)/goinfre/uv/
+INSTALL_DIR = /goinfre/$(USER)
+INSTALL_DIR_UV = $(INSTALL_DIR)/uv
 
-export UV_CACHE_DIR=$(INSTALL_DIR_UV)cache
-export UV_TOOL_DIR=$(INSTALL_DIR_UV)tools
-export UV_TOOL_BIN_DIR=$(INSTALL_DIR_UV)bin
+
+export UV_PROJECT_ENVIRONMENT =$(INSTALL_DIR)/.venv
+export UV_CACHE_DIR=$(INSTALL_DIR_UV)/cache
+export UV_TOOL_DIR=$(INSTALL_DIR_UV)/tools
+export UV_TOOL_BIN_DIR=$(INSTALL_DIR_UV)/bin
 
 install:
 	uv sync	 
@@ -34,6 +37,3 @@ lint-strict:
 
 test:
 	uv add pydantic
-
-titi:
-	uv run python src/titi.py

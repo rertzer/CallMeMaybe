@@ -88,11 +88,16 @@ class Logits(BaseModel):
 
     def setAllLogits(self, logits: list[float]) -> None:
         self.all_logits = logits
+        print("all logits: ", len(logits))
 
     def selectNextToken(self) -> int:
+        self.softmax()
+        return self.pickNextToken()
+
+    def selectTopKToken(self) ->int:
         top_k = self.getTopKLogits()
-        top_k = self.softmax(top_k)
-        return self.pickNextToken(top_k)
+        top_k = self.Ksoftmax(top_k)
+        return self.pickNextTopKToken(top_k)
 
     def getTopKLogits(self)->list[tuple[int, float]]:
         top_k: list[tuple[int, float]] = [(-1, -math.inf)] * self.K
@@ -113,15 +118,30 @@ class Logits(BaseModel):
                 min_index = index
         return min_index
 
-    def softmax(self, logits: list[tuple[int, float]]) -> list[tuple[int, float]]:
-        norm_factor = sum([self.soft_exp(x) for x in logits]) 
-        return [(x[0], self.soft_exp(x)/norm_factor) for x in logits]
+    def softmax(self):
+        norm_factor = sum(self.soft_exp(x) for x in self.all_logits)
+        for index, value in enumerate(self.all_logits):
+            toto = False
+            if value != - math.inf:
+                print(index, value, end= " ")
+                toto = True
+            self.all_logits[index] = self.soft_exp(value)/ norm_factor
+            if toto:
+                print(index, self.all_logits[index])
 
-    def soft_exp(self, logit : tuple[int, float]) -> float:
+    def soft_exp(self, logit) -> float:
+        TEMP = 1
+        return math.exp(logit / TEMP)
+
+    def Ksoftmax(self, logits: list[tuple[int, float]]) -> list[tuple[int, float]]:
+        norm_factor = sum([self.Ksoft_exp(x) for x in logits]) 
+        return [(x[0], self.Ksoft_exp(x)/norm_factor) for x in logits]
+
+    def Ksoft_exp(self, logit : tuple[int, float]) -> float:
         TEMP = 1
         return math.exp(logit[self.TOKEN_VALUE]/ TEMP)
 
-    def pickNextToken(self, top_k: list[tuple[int, float]]) -> int:
+    def pickNextTopKToken(self, top_k: list[tuple[int, float]]) -> int:
         happy_number = random.random()
         cumul = 0
 
@@ -129,5 +149,16 @@ class Logits(BaseModel):
             cumul += item[self.TOKEN_VALUE]
             if cumul > happy_number:
                 return item[self.TOKEN_INDEX] 
+        return -1
+
+    def pickNextToken(self) -> int:
+        happy_number = random.random()
+        cumul = 0
+
+        for index, logit in enumerate(self.all_logits):
+            cumul += logit 
+            if cumul > happy_number:
+                print(f"Happy: {happy_number}, cumul: {cumul}, Returned index: {index}")
+                return index 
         return -1
 

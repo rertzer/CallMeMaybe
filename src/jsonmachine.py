@@ -40,13 +40,14 @@ class JsonMachine(BaseModel):
 
     def filterObjectStart(self, logits:Logits)-> Logits:
         expected = "{\n"
+        print("vocabul size:", len(logits.vocab))
         for index, token in enumerate(logits.vocab):
             extended_chunk = self.chunk + token
             toto = f"ext:{extended_chunk},  exp:{expected[:len(extended_chunk)]}\t"
             if not extended_chunk == expected[:len(extended_chunk)]:
                 logits.all_logits[index] = -math.inf
             else:
-                print(toto, "good")
+                print(index, toto, "good")
         return logits
 
     def filterItemPrompt(self, logits:Logits)-> Logits:

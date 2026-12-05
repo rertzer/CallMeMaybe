@@ -34,8 +34,9 @@ class Harness(BaseModel):
         self.prompt = build_prompt(self.functions, self.inputs[1]["prompt"])
         print(f"Prompt: {self.prompt}")
         self.encodePrompt()
-        for _ in range(1):
+        for _ in range(2):
             token = self.getNextToken()
+            print(f"Token id:{token}")
             print(self.llm.decode([token]), end="")
             self.prompt_embeddings.append(token)
         self.prompt = self.llm.decode(self.prompt_embeddings)

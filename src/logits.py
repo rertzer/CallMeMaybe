@@ -1,9 +1,14 @@
 import math
 import random
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+def set_tokens()->list_str:
+
 
 class Logits(BaseModel):
     all_logits: list[float] = []
+    all_tokens: list[str] = Field(default_factory=set_tokens)]
     top_k: list[tuple[int, float]] = [] 
     K: int = 6
     TOKEN_INDEX : int = 0 

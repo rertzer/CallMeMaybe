@@ -36,4 +36,4 @@ lint-strict:
 	mypy  src/ --strict
 
 test:
-	uv add pydantic
+	uv run src/fifi.py	

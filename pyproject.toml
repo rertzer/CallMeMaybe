@@ -9,6 +9,7 @@ dependencies = [
     "huggingface-hub>=0.20.0",
     "accelerate>=1.15.0",
     "pydantic>=2.14.4",
+    "mypy>=2.4.1",
 ]
 
 [build-system]

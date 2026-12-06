@@ -37,12 +37,14 @@ class Harness(BaseModel):
         print(f"Prompt: {self.prompt}")
         answer = ""
         self.encodePrompt()
-        while not self.machine.finished():
+        count = 0
+        while not self.machine.finished() and count < 60:
             token = self.getNextToken()
-            print(f"Token id:{token}")
+            print(f"{count}, Token id:{token}")
             # print(self.llm.decode([token]), end="")
             answer += self.llm.decode([token])
             self.prompt_embeddings.append(token)
+            count +=1
         self.prompt = self.llm.decode(self.prompt_embeddings)
         print(f"ANSWER: |{answer}|")
 

@@ -36,4 +36,4 @@ lint-strict:
 	mypy  src/ --strict
 
 test:
-	uv run -m src.fifi	
+	uv add mypy	

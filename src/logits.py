@@ -87,8 +87,8 @@ class Logits(BaseModel):
     TOKEN_VALUE:  int = 1
 
     def setAllLogits(self, logits: list[float]) -> None:
-        self.all_logits = logits
-        print("all logits: ", len(logits))
+        self.all_logits = logits[:len(self.vocab)]
+        print("all logits: ", len(self.all_logits))
 
     def selectNextToken(self) -> int:
         self.softmax()

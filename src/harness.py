@@ -31,15 +31,20 @@ class Harness(BaseModel):
         return self.prompt
 
     def run(self):
-        self.prompt = build_prompt(self.functions, self.inputs[1]["prompt"])
+        prompt = self.inputs[1]["prompt"]
+        self.prompt = build_prompt(self.functions, prompt )
+        self.machine.setPrompt(prompt)
         print(f"Prompt: {self.prompt}")
+        answer = ""
         self.encodePrompt()
-        for _ in range(2):
+        while not self.machine.finished():
             token = self.getNextToken()
             print(f"Token id:{token}")
-            print(self.llm.decode([token]), end="")
+            # print(self.llm.decode([token]), end="")
+            answer += self.llm.decode([token])
             self.prompt_embeddings.append(token)
         self.prompt = self.llm.decode(self.prompt_embeddings)
+        print(f"ANSWER: |{answer}|")
 
     def encodePrompt(self):
         tensor :torch.Tensor= self.llm.encode(self.prompt)
@@ -50,4 +55,6 @@ class Harness(BaseModel):
         raw_logits = self.llm.get_logits_from_input_ids(self.prompt_embeddings)
         self.logits.setAllLogits(raw_logits)
         self.logits = self.machine.filterLogits(self.logits)
-        return self.logits.selectNextToken()
+        next_token = self.logits.selectNextToken()
+        self.machine.addToken(self.llm.decode([next_token]))
+        return next_token

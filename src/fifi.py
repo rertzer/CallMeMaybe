@@ -1,16 +1,14 @@
 
-from .logits import Logits
+# from .logits import Logits
+# log = Logits()
+#
+#
+# print(log.vocab)
+#
+# print(len(log.vocab))
 
-
-log = Logits()
-
-
-print(log.vocab)
-
-print(len(log.vocab))
-
-# from llm_sdk import Small_LLM_Model as SLM 
-# slm = SLM()
+from llm_sdk import Small_LLM_Model as SLM 
+slm = SLM()
 
 # fifi = slm.get_path_to_vocab_file()
 # print(fifi)

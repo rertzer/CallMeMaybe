@@ -18,13 +18,27 @@ OUTPUT FORMAT EXAMPLES:
 "prompt": "Reverse the string 'hello'",
 "name": "fn_reverse_string",
 "parameters": {{"s": "hello"}}
-}}
+}},
 {{
 "prompt": "Sum up 42 and 223?",
 "name": "fn_add_numbers",
 "parameters": {{"a": 42.0, "b": 223.0}}
 }},
-
+{{
+"prompt": "Do reverse the string 'coconut'",
+"name": "fn_reverse_string",
+"parameters": {{"s": "coconut"}}
+}},
+{{
+"prompt": "Greet Gretta",
+"name": "fn_greet",
+"parameters": {{"name": "Gretta"}}
+}},
+{{
+"prompt": "Substitute the word 'bird' with 'snake' in 'Birds sing silently in the spring'",
+"name": "fn_substitute_string_with_regex"
+"parameters": {{"source_string": "Birds sing silently in the spring", "regex": "bird", "replacement": "snake"}}
+}}
 
 
 

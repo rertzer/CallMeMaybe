@@ -1,4 +1,5 @@
 import math
+import re
 from typing import Any
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -103,7 +104,7 @@ class JsonMachine(BaseModel):
     def filterParamsValue(self, logits:Logits)->Logits:
         types = {
                 "number" : self.filterParamNumberPattern,
-                # "string" : self.filterParamStringPattern,
+                "string" : self.filterParamStringPattern,
                 # "boolean": self.filterParamBooleanPattern
                 }
         return types[self.params[self.params_index][1]](logits)
@@ -151,7 +152,7 @@ class JsonMachine(BaseModel):
     def paramsValueComplete(self):
         types = {
                 "number" : self.completeParamNumberPattern,
-                # "string" : self.completeParamStringPattern,
+                "string" : self.completeParamStringPattern,
                 # "boolean": self.completeParamBooleanPattern
                 }
         return types[self.params[self.params_index][1]]()
@@ -159,6 +160,9 @@ class JsonMachine(BaseModel):
     def completeParamNumberPattern(self)->bool:
         return self.number_machine.isNumber(self.chunk, self.getNumberStop())
 
+    def completeParamStringPattern(self)->bool:
+        PATTERN = r'^"(?:[^"\\]|\\.)*"$'
+        return bool(re.search(PATTERN, self.chunk))
 
     def setParams(self, parameters: str | dict[str, Any])->None:
         assert isinstance(parameters, dict)
@@ -200,8 +204,7 @@ class JsonMachine(BaseModel):
                 MS.ITEM_PROMPT_VALUE: f"\"{self.prompt}\",\n",
                 MS.ITEM_NAME_KEY: "\"name\": " ,
                 MS.ITEM_PARAMS_KEY: "\"parameters\": {" ,
-                MS.ITEM_PARAMS_END: "}\n",
-                MS.OBJECT_END:"}\n"
+                MS.ITEM_PARAMS_END: "\n}\n",
             }
         return patterns[self.state]
 
@@ -224,14 +227,21 @@ class JsonMachine(BaseModel):
                 print(index, toto, "good")
         return logits
 
+    def filterParamStringPattern(self, logits:Logits)->Logits:
+        for index, token in enumerate(logits.vocab):
+            extended_chunk = self.chunk + token
+            PATTERN = r'^"(?:[^"\\]|\\.)*"?$'
+            if not re.search(PATTERN, extended_chunk):
+                logits.all_logits[index] = -math.inf
+
+        return logits
+
     def getNumberStop(self)->str:
         if self.params_index == len(self.params) - 1:
             return "}"
         return ","
         
 
-    def filterParamStringPattern(self, logits:Logits)->Logits:
-        return logits
 
     def filterParamBooleanPattern(self, logits:Logits)->Logits:
         return logits
@@ -240,5 +250,5 @@ class JsonMachine(BaseModel):
         self.prompt = prompt
 
     def finished(self)->bool:
-        return self.state == MS.ITEM_PARAMS_END
+        return self.state == MS.OBJECT_END
 

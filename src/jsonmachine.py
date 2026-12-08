@@ -9,12 +9,9 @@ from .logits import Logits
 from .numbermachine import NumberMachine
 
 class MachineState(Enum):
-    OBJECT_START = "OBJECT START"
-    ITEM_PROMPT_KEY = "ITEM PROMPT KEY"
-    ITEM_PROMPT_VALUE = "ITEM PROMPT VALUE"
-    ITEM_NAME_KEY = "ITEM NAME KEY"
+    START = "OBJECT START"
     ITEM_NAME_VALUE = "ITEM NAME VALUE"
-    ITEM_PARAMS_KEY = "ITEM PARAMS KEY"
+    ITEM_PARAMS_START = "ITEM PARAMS KEY"
     ITEM_PARAMS = "ITEM PARAMS"
     ITEM_PARAMS_END = "ITEM PARAMS END"
     OBJECT_END = "OBJECT END"
@@ -33,7 +30,7 @@ class JsonMachine(BaseModel):
     functions: FunctionsData
     selected_function : str = ""
     current_param: tuple[str, str] = ("", "")
-    state: MachineState = MS.OBJECT_START 
+    state: MachineState = MS.START 
     item_state: ItemState = IS.KEY
     chunk: str = ""
     prompt: str = ""
@@ -43,12 +40,9 @@ class JsonMachine(BaseModel):
 
     def filterLogits(self, logits: Logits) -> Logits:
         filter_func = {
-                MS.OBJECT_START: self.filterPatternString,
-                MS.ITEM_PROMPT_KEY: self.filterPatternString,
-                MS.ITEM_PROMPT_VALUE: self.filterPatternString,
-                MS.ITEM_NAME_KEY: self.filterPatternString,
+                MS.START: self.filterPatternString,
                 MS.ITEM_NAME_VALUE: self.filterItemNameValue,
-                MS.ITEM_PARAMS_KEY: self.filterPatternString,
+                MS.ITEM_PARAMS_START: self.filterPatternString,
                 MS.ITEM_PARAMS: self.filterItemParams,
                 MS.ITEM_PARAMS_END: self.filterPatternString,
                 MS.OBJECT_END: self.filterObjectEnd,
@@ -172,38 +166,20 @@ class JsonMachine(BaseModel):
 
 
     def nextState(self)->None:
-        if self.state == MS.OBJECT_START:
-            self.state = MS.ITEM_PROMPT_KEY
-            self.chunk = ""
-        elif self.state == MS.ITEM_PROMPT_KEY:
-            self.state = MS.ITEM_PROMPT_VALUE
-            self.chunk = ""
-        elif self.state == MS.ITEM_PROMPT_VALUE:
-            self.state = MS.ITEM_NAME_KEY
-            self.chunk = ""
-        elif self.state == MS.ITEM_NAME_KEY:
-            self.state = MS.ITEM_NAME_VALUE
-            self.chunk = ""
-        elif self.state == MS.ITEM_NAME_VALUE:
-            self.state = MS.ITEM_PARAMS_KEY
-            self.chunk = ""
-        elif self.state == MS.ITEM_PARAMS_KEY:
-            self.state = MS.ITEM_PARAMS
-            self.chunk = ""
-        elif self.state == MS.ITEM_PARAMS:
-            self.state = MS.ITEM_PARAMS_END
-            self.chunk = ""
-        elif self.state == MS.ITEM_PARAMS_END:
-            self.state = MS.OBJECT_END
-            self.chunk = ""
+        next_state = {
+            MS.START:MS.ITEM_NAME_VALUE,
+            MS.ITEM_NAME_VALUE:MS.ITEM_PARAMS_START,
+            MS.ITEM_PARAMS_START: MS.ITEM_PARAMS,
+            MS.ITEM_PARAMS:MS.ITEM_PARAMS_END,
+            MS.ITEM_PARAMS_END:MS.OBJECT_END,
+        }
+        self.state = next_state[self.state]
+        self.chunk = ""
        
     def getPattern(self)->str:
         patterns = {
-                MS.OBJECT_START: "{\n",
-                MS.ITEM_PROMPT_KEY: "\"prompt\": ",
-                MS.ITEM_PROMPT_VALUE: f"\"{self.prompt}\",\n",
-                MS.ITEM_NAME_KEY: "\"name\": " ,
-                MS.ITEM_PARAMS_KEY: "\"parameters\": {" ,
+                MS.START: f"{{\n\"prompt\": \"{self.prompt}\",\n\"name\": ",
+                MS.ITEM_PARAMS_START: "\"parameters\": {" ,
                 MS.ITEM_PARAMS_END: "\n}\n",
             }
         return patterns[self.state]

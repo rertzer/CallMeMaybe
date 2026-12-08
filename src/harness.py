@@ -31,7 +31,7 @@ class Harness(BaseModel):
         return self.prompt
 
     def run(self):
-        prompt = self.inputs[9]["prompt"]
+        prompt = self.inputs[1]["prompt"]
         self.prompt = build_prompt(self.functions, prompt )
         self.machine.setPrompt(prompt)
         print(f"Prompt: {self.prompt}")

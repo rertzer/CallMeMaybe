@@ -11,8 +11,9 @@ from .numbermachine import NumberMachine
 class MachineState(Enum):
     START = "OBJECT START"
     ITEM_NAME_VALUE = "ITEM NAME VALUE"
-    ITEM_PARAMS_START = "ITEM PARAMS KEY"
-    ITEM_PARAMS = "ITEM PARAMS"
+    ITEM_PARAMS_START = "ITEM PARAMS START"
+    ITEM_PARAMS_KEY = "ITEM PARAMS KEY"
+    ITEM_PARAMS_VALUE = "ITEM PARAMS VALUE"
     ITEM_PARAMS_END = "ITEM PARAMS END"
     OBJECT_END = "OBJECT END"
     ERROR = "ERROR"
@@ -20,18 +21,11 @@ class MachineState(Enum):
 
 MS = MachineState
 
-class ItemState(Enum):
-    KEY = "KEY"
-    VALUE = "VALUE"
-
-IS = ItemState
-
 class JsonMachine(BaseModel):
     functions: FunctionsData
     selected_function : str = ""
     current_param: tuple[str, str] = ("", "")
     state: MachineState = MS.START 
-    item_state: ItemState = IS.KEY
     chunk: str = ""
     prompt: str = ""
     params: list[tuple[str,str]] = []
@@ -43,9 +37,9 @@ class JsonMachine(BaseModel):
                 MS.START: self.filterPatternString,
                 MS.ITEM_NAME_VALUE: self.filterItemNameValue,
                 MS.ITEM_PARAMS_START: self.filterPatternString,
-                MS.ITEM_PARAMS: self.filterItemParams,
+                MS.ITEM_PARAMS_KEY: self.filterItemParamsKey,
+                MS.ITEM_PARAMS_VALUE: self.filterItemParamsValue,
                 MS.ITEM_PARAMS_END: self.filterPatternString,
-                MS.OBJECT_END: self.filterObjectEnd,
                 }
         logits = filter_func[self.state](logits)
         return logits
@@ -57,17 +51,17 @@ class JsonMachine(BaseModel):
     def filterString(self, logits:Logits, expected:str)->Logits:
         for index, token in enumerate(logits.vocab):
             extended_chunk = self.chunk + token
-            toto = f"ext:{extended_chunk},  exp:{expected[:len(extended_chunk)]}\t"
             if not self.isPrefix(extended_chunk, expected):
                 logits.all_logits[index] = -math.inf
-            else:
-                print(index, toto, "good")
         return logits
 
     def filterPatternString(self, logits:Logits)-> Logits:
         expected = self.getPattern() 
-        logits = self.filterString(logits, expected)
-        return logits
+        return self.filterString(logits, expected)
+
+    def filterItemParamsKey(self, logits:Logits)-> Logits:
+        expected = self.getParamNamePattern()
+        return self.filterString(logits, expected)
 
     def filterItemNameValue(self, logits:Logits)-> Logits:
         for index, token in enumerate(logits.vocab):
@@ -75,33 +69,40 @@ class JsonMachine(BaseModel):
             valid = False
             for name in (func["name"] for func in self.functions):
                 assert isinstance(name, str)
-                name = f"\"{name}\"\n"
-                toto = f"ext:{extended_chunk},  exp:{name[:len(extended_chunk)]}\t"
+                name = f"\"{name}\",\n"
                 if self.isPrefix(extended_chunk, name):
                     valid = True
-                    print(index, toto, "good")
                     break
             if not valid:
                 logits.all_logits[index] = -math.inf
         return logits
 
-    def filterItemParams(self, logits:Logits)-> Logits:
-        if self.item_state == IS.KEY:
-            expected = self.getParamNamePattern()
-            return self.filterString(logits, expected)
-        else:
-            return self.filterParamsValue(logits) 
-
-    def filterObjectEnd(self, logits:Logits)-> Logits:
-        return logits
-
-    def filterParamsValue(self, logits:Logits)->Logits:
+    def filterItemParamsValue(self, logits:Logits)-> Logits:
         types = {
                 "number" : self.filterParamNumberPattern,
                 "string" : self.filterParamStringPattern,
-                # "boolean": self.filterParamBooleanPattern
+                "boolean": self.filterParamBooleanPattern
                 }
         return types[self.params[self.params_index][1]](logits)
+
+    def filterParamNumberPattern(self, logits:Logits)->Logits:
+        for index, token in enumerate(logits.vocab):
+            extended_chunk = self.chunk + token
+            if not self.number_machine.isNumberPrefix(extended_chunk, self.getNumberStop()):
+                logits.all_logits[index] = -math.inf
+        return logits
+
+    def filterParamStringPattern(self, logits:Logits)->Logits:
+        for index, token in enumerate(logits.vocab):
+            extended_chunk = self.chunk + token
+            PATTERN = r'^"(?:[^"\\]|\\.)*"?$'
+            if not re.search(PATTERN, extended_chunk):
+                logits.all_logits[index] = -math.inf
+
+        return logits
+
+    def filterParamBooleanPattern(self, logits:Logits)->Logits:
+        return logits
 
     def addToken(self, next_token:str) -> None:
         self.chunk += next_token
@@ -111,8 +112,10 @@ class JsonMachine(BaseModel):
     def patternComplete(self)->bool:
         if self.state == MS.ITEM_NAME_VALUE:
             return self.nameValueComplete()
-        elif self.state == MS.ITEM_PARAMS:
-            return self.paramsComplete()
+        elif self.state == MS.ITEM_PARAMS_KEY:
+            return self.paramsCompleteKey()
+        elif self.state == MS.ITEM_PARAMS_VALUE:
+            return self.paramsCompleteValue()
         else:
             return self.chunk == self.getPattern() 
 
@@ -129,18 +132,18 @@ class JsonMachine(BaseModel):
                 return True
         return False
 
-    def paramsComplete(self):
-        complete = False
-        if self.item_state == IS.KEY:
-            if self.chunk == self.getParamNamePattern():
-                self.chunk = ""
-                self.item_state = IS.VALUE
-        else:
-            complete = self.paramsValueComplete()
-            if complete:
-                self.item_state = IS.KEY
-                self.chunk = ""
-                self.params_index += 1
+    def paramsCompleteKey(self):
+        if self.chunk == self.getParamNamePattern():
+            self.chunk = ""
+            self.state = MS.ITEM_PARAMS_VALUE
+        return False 
+
+    def paramsCompleteValue(self):
+        complete = self.paramsValueComplete()
+        if complete:
+            self.state = MS.ITEM_PARAMS_KEY 
+            self.chunk = ""
+            self.params_index += 1
         return complete and self.params_index == len(self.params) 
 
     def paramsValueComplete(self):
@@ -164,13 +167,12 @@ class JsonMachine(BaseModel):
             assert isinstance(v, dict)
             self.params.append( (k, v["type"]))
 
-
     def nextState(self)->None:
         next_state = {
             MS.START:MS.ITEM_NAME_VALUE,
             MS.ITEM_NAME_VALUE:MS.ITEM_PARAMS_START,
-            MS.ITEM_PARAMS_START: MS.ITEM_PARAMS,
-            MS.ITEM_PARAMS:MS.ITEM_PARAMS_END,
+            MS.ITEM_PARAMS_START: MS.ITEM_PARAMS_KEY,
+            MS.ITEM_PARAMS_KEY:MS.ITEM_PARAMS_END,
             MS.ITEM_PARAMS_END:MS.OBJECT_END,
         }
         self.state = next_state[self.state]
@@ -184,33 +186,12 @@ class JsonMachine(BaseModel):
             }
         return patterns[self.state]
 
-
     def getParamNamePattern(self)->str:
         pattern =  f"\"{self.params[self.params_index][0]}\": "
         if self.params_index != 0:
             pattern = " " + pattern
         return pattern
 
-
-
-    def filterParamNumberPattern(self, logits:Logits)->Logits:
-        for index, token in enumerate(logits.vocab):
-            extended_chunk = self.chunk + token
-            toto = f"ext:{extended_chunk}\t"
-            if not self.number_machine.isNumberPrefix(extended_chunk, self.getNumberStop()):
-                logits.all_logits[index] = -math.inf
-            else:
-                print(index, toto, "good")
-        return logits
-
-    def filterParamStringPattern(self, logits:Logits)->Logits:
-        for index, token in enumerate(logits.vocab):
-            extended_chunk = self.chunk + token
-            PATTERN = r'^"(?:[^"\\]|\\.)*"?$'
-            if not re.search(PATTERN, extended_chunk):
-                logits.all_logits[index] = -math.inf
-
-        return logits
 
     def getNumberStop(self)->str:
         if self.params_index == len(self.params) - 1:
@@ -219,8 +200,6 @@ class JsonMachine(BaseModel):
         
 
 
-    def filterParamBooleanPattern(self, logits:Logits)->Logits:
-        return logits
 
     def setPrompt(self, prompt:str)->None:
         self.prompt = prompt

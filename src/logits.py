@@ -88,7 +88,6 @@ class Logits(BaseModel):
 
     def setAllLogits(self, logits: list[float]) -> None:
         self.all_logits = logits[:len(self.vocab)]
-        print("all logits: ", len(self.all_logits))
 
     def selectNextToken(self) -> int:
         self.softmax()
@@ -121,13 +120,7 @@ class Logits(BaseModel):
     def softmax(self):
         norm_factor = sum(self.soft_exp(x) for x in self.all_logits)
         for index, value in enumerate(self.all_logits):
-            toto = False
-            if value != - math.inf:
-                print(index, value, end= " ")
-                toto = True
             self.all_logits[index] = self.soft_exp(value)/ norm_factor
-            if toto:
-                print(index, self.all_logits[index])
 
     def soft_exp(self, logit) -> float:
         TEMP = 1
@@ -158,7 +151,6 @@ class Logits(BaseModel):
         for index, logit in enumerate(self.all_logits):
             cumul += logit 
             if cumul > happy_number:
-                print(f"Happy: {happy_number}, cumul: {cumul}, Returned index: {index}")
                 return index 
         return -1
 

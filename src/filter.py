@@ -1,0 +1,37 @@
+import math
+import re
+from pydantic import BaseModel
+from .logits import Logits
+
+class Filter(BaseModel):
+    patterns : list[str]
+
+    def filter(self, chunk: str, logits: Logits)->Logits:
+        return self.filterString(chunk, logits) 
+
+    def filterString(self,  chunk:str, logits:Logits)->Logits:
+        for index, token in enumerate(logits.vocab):
+            extended_chunk = chunk + token
+            valid = False
+            for pattern in self.patterns:
+                if self.isPrefix(extended_chunk, pattern):
+                    valid = True
+                    break
+            if not valid:
+                logits.all_logits[index] = -math.inf
+        return logits
+
+
+    def isPrefix(self, chunk:str, pattern:str)->bool:
+            return chunk == pattern[:len(chunk)] and len(chunk) <= len(pattern)
+
+
+class FilterString(Filter):
+    patterns: list[str] = [r'^"(?:[^"\\]|\\.)*"?$']
+
+    def filter(self, chunk: str, logits: Logits)->Logits:
+        for index, token in enumerate(logits.vocab):
+            extended_chunk = chunk + token
+            if not re.search(self.patterns[0], extended_chunk):
+                logits.all_logits[index] = -math.inf
+        return logits

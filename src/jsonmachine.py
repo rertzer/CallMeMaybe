@@ -7,6 +7,7 @@ from enum import Enum
 from .getdata import FunctionsData
 from .logits import Logits
 from .numbermachine import NumberMachine
+from . import filter as ft
 
 class MachineState(Enum):
     START = "OBJECT START"
@@ -31,6 +32,7 @@ class JsonMachine(BaseModel):
     params: list[tuple[str,str]] = []
     params_index: int = 0
     number_machine: NumberMachine = NumberMachine()
+    filter: ft.Filter | None = None
 
     def filterLogits(self, logits: Logits) -> Logits:
         filter_func = {
@@ -47,35 +49,18 @@ class JsonMachine(BaseModel):
     def isPrefix(self, chunk:str, expected:str)->bool:
             return chunk == expected[:len(chunk)] and len(chunk) <= len(expected)
 
-
-    def filterString(self, logits:Logits, expected:str)->Logits:
-        for index, token in enumerate(logits.vocab):
-            extended_chunk = self.chunk + token
-            if not self.isPrefix(extended_chunk, expected):
-                logits.all_logits[index] = -math.inf
-        return logits
-
     def filterPatternString(self, logits:Logits)-> Logits:
-        expected = self.getPattern() 
-        return self.filterString(logits, expected)
+        self.filter = ft.Filter(patterns=[self.getPattern()])
+        return self.filter.filter(self.chunk, logits)
 
     def filterItemParamsKey(self, logits:Logits)-> Logits:
-        expected = self.getParamNamePattern()
-        return self.filterString(logits, expected)
+        self.filter = ft.Filter(patterns=[self.getParamNamePattern()])
+        return self.filter.filter(self.chunk, logits)
 
     def filterItemNameValue(self, logits:Logits)-> Logits:
-        for index, token in enumerate(logits.vocab):
-            extended_chunk = self.chunk + token
-            valid = False
-            for name in (func["name"] for func in self.functions):
-                assert isinstance(name, str)
-                name = f"\"{name}\",\n"
-                if self.isPrefix(extended_chunk, name):
-                    valid = True
-                    break
-            if not valid:
-                logits.all_logits[index] = -math.inf
-        return logits
+        func_names = [f"\"{func["name"]}\",\n" for func in self.functions]
+        self.filter = ft.Filter(patterns=func_names)
+        return self.filter.filter(self.chunk, logits)
 
     def filterItemParamsValue(self, logits:Logits)-> Logits:
         types = {
@@ -93,13 +78,9 @@ class JsonMachine(BaseModel):
         return logits
 
     def filterParamStringPattern(self, logits:Logits)->Logits:
-        for index, token in enumerate(logits.vocab):
-            extended_chunk = self.chunk + token
-            PATTERN = r'^"(?:[^"\\]|\\.)*"?$'
-            if not re.search(PATTERN, extended_chunk):
-                logits.all_logits[index] = -math.inf
+        self.filter = ft.FilterString()
+        return self.filter.filter(self.chunk, logits)
 
-        return logits
 
     def filterParamBooleanPattern(self, logits:Logits)->Logits:
         return logits
@@ -124,7 +105,7 @@ class JsonMachine(BaseModel):
             name = func["name"]
             assert isinstance(name, str)
 
-            if self.chunk == f"\"{name}\"\n":
+            if self.chunk == f"\"{name}\",\n":
                 self.selected_function = name
                 self.setParams(func["parameters"]) 
                 print("THE SELECTED FUNCTION IS:", name)

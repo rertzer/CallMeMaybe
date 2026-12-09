@@ -53,10 +53,10 @@ class JsonMachine(BaseModel):
                 MS.ITEM_PARAMS_VALUE_STRING : (ft.FilterString, self.getRegex),
                 MS.ITEM_PARAMS_END: (ft.Filter, self.getPattern),
                 }
+        print("SET FILTER", self.state)
         my_filter = my_filters[self.state]
         filter = my_filter[0]
         patterns = my_filter[1]()
-        print("CHANGE FILTER TO STATE", self.state)
         self.filter = filter(patterns=patterns)
 
     def isPrefix(self, chunk:str, expected:str)->bool:
@@ -110,7 +110,7 @@ class JsonMachine(BaseModel):
         if self.chunk == expected:
             self.chunk = ""
             self.state = types[self.params[self.params_index][1]]
-            self.setFilter()
+            self.filter = None
         return False 
 
     def paramsCompleteValue(self):
@@ -119,7 +119,7 @@ class JsonMachine(BaseModel):
             self.state = MS.ITEM_PARAMS_KEY 
             self.chunk = ""
             self.params_index += 1
-            self.setFilter()
+            self.filter = None
         return complete and self.params_index == len(self.params) 
 
     def paramsValueComplete(self):
@@ -152,8 +152,7 @@ class JsonMachine(BaseModel):
         }
         self.state = next_state[self.state]
         self.chunk = ""
-        self.setFilter()
-        print("next state is", self.state)
+        self.filter = None
        
     def getPattern(self)->list[str]:
         patterns = {

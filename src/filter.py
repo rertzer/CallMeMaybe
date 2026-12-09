@@ -22,7 +22,6 @@ class Filter(BaseModel):
                 logits.all_logits[index] = -math.inf
         return logits
 
-
     def isPrefix(self, chunk:str, pattern:str)->bool:
             return chunk == pattern[:len(chunk)] and len(chunk) <= len(pattern)
 

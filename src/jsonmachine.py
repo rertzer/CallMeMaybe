@@ -2,6 +2,7 @@ import math
 import re
 from typing import Any
 from pydantic import BaseModel
+from pydantic import model_validator
 from enum import Enum
 from .getdata import FunctionsData
 from .logits import Logits
@@ -32,9 +33,17 @@ class JsonMachine(BaseModel):
     params: list[tuple[str,str]] = []
     params_index: int = 0
     number_machine: NumberMachine = NumberMachine()
-    filter: ft.Filter | None = None
+    filter: ft.Filter | None = None 
+
 
     def filterLogits(self, logits: Logits) -> Logits:
+        if not self.filter:
+            self.setFilter() 
+        assert isinstance(self.filter, ft.Filter)
+        logits = self.filter.filter(self.chunk, logits) 
+        return logits
+
+    def setFilter(self):
         my_filters = {
                 MS.START: (ft.Filter, self.getPattern), 
                 MS.ITEM_NAME_VALUE: (ft.Filter, self.getFuncNames),
@@ -47,10 +56,8 @@ class JsonMachine(BaseModel):
         my_filter = my_filters[self.state]
         filter = my_filter[0]
         patterns = my_filter[1]()
+        print("CHANGE FILTER TO STATE", self.state)
         self.filter = filter(patterns=patterns)
-        assert isinstance(self.filter, ft.Filter)
-        logits = self.filter.filter(self.chunk, logits) 
-        return logits
 
     def isPrefix(self, chunk:str, expected:str)->bool:
             return chunk == expected[:len(chunk)] and len(chunk) <= len(expected)
@@ -61,10 +68,10 @@ class JsonMachine(BaseModel):
     def getRegex(self)-> list[str]:
         return [r'^"(?:[^"\\]|\\.)*"?$']
 
-    def getNumberStop(self)->str:
+    def getNumberStop(self)-> list[str]:
         if self.params_index == len(self.params) - 1:
-            return "}"
-        return ","
+            return ["}"]
+        return [","]
  
     def addToken(self, next_token:str) -> None:
         self.chunk += next_token
@@ -99,10 +106,11 @@ class JsonMachine(BaseModel):
                 "number" : MS.ITEM_PARAMS_VALUE_NUMBER,
                 "string" : MS.ITEM_PARAMS_VALUE_STRING
                 }
-        
-        if self.chunk == self.getParamNamePattern()[0]:
+        expected = self.getParamNamePattern()[0]
+        if self.chunk == expected:
             self.chunk = ""
             self.state = types[self.params[self.params_index][1]]
+            self.setFilter()
         return False 
 
     def paramsCompleteValue(self):
@@ -111,6 +119,7 @@ class JsonMachine(BaseModel):
             self.state = MS.ITEM_PARAMS_KEY 
             self.chunk = ""
             self.params_index += 1
+            self.setFilter()
         return complete and self.params_index == len(self.params) 
 
     def paramsValueComplete(self):
@@ -121,7 +130,7 @@ class JsonMachine(BaseModel):
         return types[self.params[self.params_index][1]]()
 
     def completeParamNumberPattern(self)->bool:
-        return self.number_machine.isNumber(self.chunk, self.getNumberStop())
+        return self.number_machine.isNumber(self.chunk, self.getNumberStop()[0])
 
     def completeParamStringPattern(self)->bool:
         PATTERN = r'^"(?:[^"\\]|\\.)*"$'
@@ -143,6 +152,7 @@ class JsonMachine(BaseModel):
         }
         self.state = next_state[self.state]
         self.chunk = ""
+        self.setFilter()
         print("next state is", self.state)
        
     def getPattern(self)->list[str]:

@@ -26,6 +26,7 @@ class Filter(BaseModel):
             return chunk == pattern[:len(chunk)] and len(chunk) <= len(pattern)
 
 
+
 class FilterString(Filter):
 
     def filter(self, chunk: str, logits: Logits)->Logits:

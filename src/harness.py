@@ -31,7 +31,7 @@ class Harness(BaseModel):
         return self.prompt
 
     def run(self):
-        prompt = self.inputs[2]["prompt"]
+        prompt = self.inputs[1]["prompt"]
         self.prompt = build_prompt(self.functions, prompt )
         self.machine.setPrompt(prompt)
         print(f"Prompt: {self.prompt}")
@@ -40,8 +40,8 @@ class Harness(BaseModel):
         count = 0
         while not self.machine.finished() and count < 92:
             token = self.getNextToken()
-            # print(f"{count}, Token id:{token}", end="\t")
-            # print(self.llm.decode([token]))
+            print(f"{count}, Token id:{token}", end="\t")
+            print(self.llm.decode([token]))
             answer += self.llm.decode([token])
             self.prompt_embeddings.append(token)
             count +=1

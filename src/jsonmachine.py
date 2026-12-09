@@ -2,7 +2,6 @@ import math
 import re
 from typing import Any
 from pydantic import BaseModel
-from pydantic import ConfigDict
 from enum import Enum
 from .getdata import FunctionsData
 from .logits import Logits
@@ -14,7 +13,8 @@ class MachineState(Enum):
     ITEM_NAME_VALUE = "ITEM NAME VALUE"
     ITEM_PARAMS_START = "ITEM PARAMS START"
     ITEM_PARAMS_KEY = "ITEM PARAMS KEY"
-    ITEM_PARAMS_VALUE = "ITEM PARAMS VALUE"
+    ITEM_PARAMS_VALUE_NUMBER = "ITEM PARAMS VALUE NUMBER"
+    ITEM_PARAMS_VALUE_STRING = "ITEM PARAMS VALUE STRING"
     ITEM_PARAMS_END = "ITEM PARAMS END"
     OBJECT_END = "OBJECT END"
     ERROR = "ERROR"
@@ -35,56 +35,37 @@ class JsonMachine(BaseModel):
     filter: ft.Filter | None = None
 
     def filterLogits(self, logits: Logits) -> Logits:
-        filter_func = {
-                MS.START: self.filterPatternString,
-                MS.ITEM_NAME_VALUE: self.filterItemNameValue,
-                MS.ITEM_PARAMS_START: self.filterPatternString,
-                MS.ITEM_PARAMS_KEY: self.filterItemParamsKey,
-                MS.ITEM_PARAMS_VALUE: self.filterItemParamsValue,
-                MS.ITEM_PARAMS_END: self.filterPatternString,
+        my_filters = {
+                MS.START: (ft.Filter, self.getPattern), 
+                MS.ITEM_NAME_VALUE: (ft.Filter, self.getFuncNames),
+                MS.ITEM_PARAMS_START: (ft.Filter, self.getPattern),
+                MS.ITEM_PARAMS_KEY: (ft.Filter, self.getParamNamePattern),
+                MS.ITEM_PARAMS_VALUE_NUMBER: (ft.FilterNumber, self.getNumberStop),
+                MS.ITEM_PARAMS_VALUE_STRING : (ft.FilterString, self.getRegex),
+                MS.ITEM_PARAMS_END: (ft.Filter, self.getPattern),
                 }
-        logits = filter_func[self.state](logits)
+        my_filter = my_filters[self.state]
+        filter = my_filter[0]
+        patterns = my_filter[1]()
+        self.filter = filter(patterns=patterns)
+        assert isinstance(self.filter, ft.Filter)
+        logits = self.filter.filter(self.chunk, logits) 
         return logits
 
     def isPrefix(self, chunk:str, expected:str)->bool:
             return chunk == expected[:len(chunk)] and len(chunk) <= len(expected)
 
-    def filterPatternString(self, logits:Logits)-> Logits:
-        self.filter = ft.Filter(patterns=[self.getPattern()])
-        return self.filter.filter(self.chunk, logits)
+    def getFuncNames(self)-> list[str]:
+        return [f"\"{func["name"]}\",\n" for func in self.functions]
 
-    def filterItemParamsKey(self, logits:Logits)-> Logits:
-        self.filter = ft.Filter(patterns=[self.getParamNamePattern()])
-        return self.filter.filter(self.chunk, logits)
+    def getRegex(self)-> list[str]:
+        return [r'^"(?:[^"\\]|\\.)*"?$']
 
-    def filterItemNameValue(self, logits:Logits)-> Logits:
-        func_names = [f"\"{func["name"]}\",\n" for func in self.functions]
-        self.filter = ft.Filter(patterns=func_names)
-        return self.filter.filter(self.chunk, logits)
-
-    def filterItemParamsValue(self, logits:Logits)-> Logits:
-        types = {
-                "number" : self.filterParamNumberPattern,
-                "string" : self.filterParamStringPattern,
-                "boolean": self.filterParamBooleanPattern
-                }
-        return types[self.params[self.params_index][1]](logits)
-
-    def filterParamNumberPattern(self, logits:Logits)->Logits:
-        for index, token in enumerate(logits.vocab):
-            extended_chunk = self.chunk + token
-            if not self.number_machine.isNumberPrefix(extended_chunk, self.getNumberStop()):
-                logits.all_logits[index] = -math.inf
-        return logits
-
-    def filterParamStringPattern(self, logits:Logits)->Logits:
-        self.filter = ft.FilterString()
-        return self.filter.filter(self.chunk, logits)
-
-
-    def filterParamBooleanPattern(self, logits:Logits)->Logits:
-        return logits
-
+    def getNumberStop(self)->str:
+        if self.params_index == len(self.params) - 1:
+            return "}"
+        return ","
+ 
     def addToken(self, next_token:str) -> None:
         self.chunk += next_token
         if self.patternComplete():
@@ -95,10 +76,10 @@ class JsonMachine(BaseModel):
             return self.nameValueComplete()
         elif self.state == MS.ITEM_PARAMS_KEY:
             return self.paramsCompleteKey()
-        elif self.state == MS.ITEM_PARAMS_VALUE:
+        elif self.state == MS.ITEM_PARAMS_VALUE_NUMBER or self.state == MS.ITEM_PARAMS_VALUE_STRING:
             return self.paramsCompleteValue()
         else:
-            return self.chunk == self.getPattern() 
+            return self.chunk == self.getPattern()[0] 
 
     def nameValueComplete(self) -> bool:
         for  func in self.functions:
@@ -114,9 +95,14 @@ class JsonMachine(BaseModel):
         return False
 
     def paramsCompleteKey(self):
-        if self.chunk == self.getParamNamePattern():
+        types = {
+                "number" : MS.ITEM_PARAMS_VALUE_NUMBER,
+                "string" : MS.ITEM_PARAMS_VALUE_STRING
+                }
+        
+        if self.chunk == self.getParamNamePattern()[0]:
             self.chunk = ""
-            self.state = MS.ITEM_PARAMS_VALUE
+            self.state = types[self.params[self.params_index][1]]
         return False 
 
     def paramsCompleteValue(self):
@@ -131,7 +117,6 @@ class JsonMachine(BaseModel):
         types = {
                 "number" : self.completeParamNumberPattern,
                 "string" : self.completeParamStringPattern,
-                # "boolean": self.completeParamBooleanPattern
                 }
         return types[self.params[self.params_index][1]]()
 
@@ -158,29 +143,24 @@ class JsonMachine(BaseModel):
         }
         self.state = next_state[self.state]
         self.chunk = ""
+        print("next state is", self.state)
        
-    def getPattern(self)->str:
+    def getPattern(self)->list[str]:
         patterns = {
                 MS.START: f"{{\n\"prompt\": \"{self.prompt}\",\n\"name\": ",
                 MS.ITEM_PARAMS_START: "\"parameters\": {" ,
                 MS.ITEM_PARAMS_END: "\n}\n",
             }
-        return patterns[self.state]
+        return [patterns[self.state]]
 
-    def getParamNamePattern(self)->str:
+    def getParamNamePattern(self)->list[str]:
         pattern =  f"\"{self.params[self.params_index][0]}\": "
         if self.params_index != 0:
             pattern = " " + pattern
-        return pattern
+        return [pattern]
 
 
-    def getNumberStop(self)->str:
-        if self.params_index == len(self.params) - 1:
-            return "}"
-        return ","
-        
-
-
+       
 
     def setPrompt(self, prompt:str)->None:
         self.prompt = prompt

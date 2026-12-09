@@ -2,6 +2,7 @@ import math
 import re
 from pydantic import BaseModel
 from .logits import Logits
+from .numbermachine import NumberMachine
 
 class Filter(BaseModel):
     patterns : list[str]
@@ -27,11 +28,20 @@ class Filter(BaseModel):
 
 
 class FilterString(Filter):
-    patterns: list[str] = [r'^"(?:[^"\\]|\\.)*"?$']
 
     def filter(self, chunk: str, logits: Logits)->Logits:
         for index, token in enumerate(logits.vocab):
             extended_chunk = chunk + token
             if not re.search(self.patterns[0], extended_chunk):
+                logits.all_logits[index] = -math.inf
+        return logits
+
+class FilterNumber(Filter):
+    number_machine: NumberMachine = NumberMachine()
+
+    def filter(self, chunk: str, logits: Logits)->Logits:
+        for index, token in enumerate(logits.vocab):
+            extended_chunk = chunk + token
+            if not self.number_machine.isNumberPrefix(extended_chunk, self.patterns[0]):
                 logits.all_logits[index] = -math.inf
         return logits

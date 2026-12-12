@@ -19,6 +19,11 @@ class NumberMachine(BaseModel):
     stop:str = ""
     status : NumberStatus = NS.SIGN
 
+    def initialize(self):
+        self.current = ""
+        self.stop = ""
+        self.status = NS.SIGN
+
     def isNumberPrefix(self, chunk:str, stop:str)-> bool:
         self.proceed(chunk, stop)
         return self.status != NS.ERROR 

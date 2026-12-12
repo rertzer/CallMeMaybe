@@ -30,23 +30,27 @@ class Harness(BaseModel):
     def getResponse(self) -> str:
         return self.prompt
 
-    def run(self):
-        prompt = self.inputs[1]["prompt"]
+    def run(self, index: int = 0):
+        prompt = self.inputs[index]["prompt"]
+        self.answerPrompt(prompt)
+
+
+    def answerPrompt(self, prompt: str):
         self.prompt = build_prompt(self.functions, prompt )
-        self.machine.setPrompt(prompt)
-        print(f"Prompt: {self.prompt}")
+        self.machine.initialize(prompt)
+        # print(f"Prompt: {self.prompt}")
         answer = ""
         self.encodePrompt()
         count = 0
         while not self.machine.finished() and count < 92:
             token = self.getNextToken()
-            print(f"{count}, Token id:{token}", end="\t")
-            print(self.llm.decode([token]))
+            # print(f"{count}, Token id:{token}", end="\t")
+            # print(self.llm.decode([token]))
             answer += self.llm.decode([token])
             self.prompt_embeddings.append(token)
             count +=1
         self.prompt = self.llm.decode(self.prompt_embeddings)
-        print(f"ANSWER: |{answer}|")
+        print(f"ANSWER: |\n{answer}|")
 
     def encodePrompt(self):
         tensor :torch.Tensor= self.llm.encode(self.prompt)

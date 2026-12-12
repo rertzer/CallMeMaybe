@@ -33,6 +33,17 @@ class JsonMachine(BaseModel):
     number_machine: NumberMachine = NumberMachine()
     filter: ft.Filter | None = None 
 
+    def initialize(self, prompt:str):
+        self.selected_function = ""
+        self.current_param = ("","")
+        self.state: MachineState = MS.START
+        self.chunk: str = ""
+        self.prompt = prompt
+        self.params = []
+        self.params_index = 0
+        self.number_machine.initialize()
+        self.filter = None
+
 
     def filterLogits(self, logits: Logits) -> Logits:
         if not self.filter:
@@ -50,7 +61,7 @@ class JsonMachine(BaseModel):
                 MS.ITEM_PARAMS_VALUE_STRING : (ft.FilterString, self.getRegex),
                 MS.ITEM_PARAMS_END: (ft.Filter, self.getPattern),
                 }
-        print("SET FILTER", self.state)
+        # print("SET FILTER", self.state)
         filter = filters[self.state]
         self.filter = filter[0](patterns=filter[1]())
 
@@ -151,9 +162,9 @@ class JsonMachine(BaseModel):
     
     def getPattern(self)->list[str]:
         patterns = {
-                MS.START: f"{{\n\"prompt\": \"{self.prompt}\",\n\"name\": ",
-                MS.ITEM_PARAMS_START: "\"parameters\": {" ,
-                MS.ITEM_PARAMS_END: "\n}\n",
+                MS.START: f"\t{{\n\t\t\"prompt\": \"{self.prompt}\",\n\t\t\"name\": ",
+                MS.ITEM_PARAMS_START: "\t\t\"parameters\": {" ,
+                MS.ITEM_PARAMS_END: "\n\t}\n",
             }
         return [patterns[self.state]]
 

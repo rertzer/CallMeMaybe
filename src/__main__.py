@@ -19,7 +19,8 @@ try:
     functions = gd.get_functions(files.functions_definition)
 
     harness = Harness(inputs=inputs, functions=functions)
-    harness.run()
+    for index in range(len(inputs)):
+        harness.run(index)
     # print(harness.getResponse())
 except (
     FileNotFoundError,

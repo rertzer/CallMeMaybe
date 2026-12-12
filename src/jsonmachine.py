@@ -14,7 +14,8 @@ class MachineState(Enum):
     ITEM_PARAMS_KEY = "ITEM PARAMS KEY"
     ITEM_PARAMS_VALUE_NUMBER = "number"
     ITEM_PARAMS_VALUE_STRING = "string"
-    ITEM_PARAMS_END = "ITEM PARAMS END"
+    ITEM_PARAMS_END_NUMBER = "ITEM PARAMS END NUMBER"
+    ITEM_PARAMS_END_STRING = "ITEM PARAMS END STRING"
     OBJECT_END = "OBJECT END"
     ERROR = "ERROR"
     FINISHED = "FINISHED"
@@ -59,7 +60,8 @@ class JsonMachine(BaseModel):
                 MS.ITEM_PARAMS_KEY: (ft.Filter, self.getParamNamePattern),
                 MS.ITEM_PARAMS_VALUE_NUMBER: (ft.FilterNumber, self.getNumberStop),
                 MS.ITEM_PARAMS_VALUE_STRING : (ft.FilterString, self.getRegex),
-                MS.ITEM_PARAMS_END: (ft.Filter, self.getPattern),
+                MS.ITEM_PARAMS_END_NUMBER: (ft.Filter, self.getPattern),
+                MS.ITEM_PARAMS_END_STRING: (ft.Filter, self.getPattern),
                 }
         # print("SET FILTER", self.state)
         filter = filters[self.state]
@@ -72,7 +74,10 @@ class JsonMachine(BaseModel):
         return [f"\"{func["name"]}\",\n" for func in self.functions]
 
     def getRegex(self)-> list[str]:
-        return [r'^"(?:[^"\\]|\\.)*"?$']
+        pattern = r'^"(?:[^"}\\])*"?\Z'
+        if self.params_index == len(self.params) - 1:
+            pattern = r'^"(?:[^"}\\])*(?:"|"}|"}\n)?\Z'
+        return [pattern]
 
     def getNumberStop(self)-> list[str]:
         if self.params_index == len(self.params) - 1:
@@ -92,7 +97,8 @@ class JsonMachine(BaseModel):
             MS.ITEM_PARAMS_KEY: self.isParamKeyComplete,
             MS.ITEM_PARAMS_VALUE_NUMBER : self.isNumberValuePatternComplete,
             MS.ITEM_PARAMS_VALUE_STRING:self.isStringValuePatternComplete,
-            MS.ITEM_PARAMS_END:self.isPatternComplete, 
+            MS.ITEM_PARAMS_END_STRING:self.isPatternComplete, 
+            MS.ITEM_PARAMS_END_NUMBER:self.isPatternComplete, 
         }
         return complete_func[self.state]() 
 
@@ -117,8 +123,10 @@ class JsonMachine(BaseModel):
         return self.number_machine.isNumber(self.chunk, self.getNumberStop()[0])
 
     def isStringValuePatternComplete(self)-> bool:
-        PATTERN = r'^"(?:[^"\\]|\\.)*"$'
-        return bool(re.search(PATTERN, self.chunk))
+        pattern = r'^"(?:[^"\\])*"\Z'
+        if self.params_index == len(self.params) -1 :
+            pattern = r'^"(?:[^"\\])*"}\n\Z'
+        return bool(re.search(pattern, self.chunk))
 
     def setParams(self, parameters: str | dict[str, Any])->None:
         assert isinstance(parameters, dict)
@@ -132,9 +140,10 @@ class JsonMachine(BaseModel):
             MS.ITEM_NAME_VALUE : self.afterElse,
             MS.ITEM_PARAMS_START : self.afterElse,
             MS.ITEM_PARAMS_KEY:self.afterKey,
-            MS.ITEM_PARAMS_VALUE_STRING:self.afterValue,
-            MS.ITEM_PARAMS_VALUE_NUMBER:self.afterValue,
-            MS.ITEM_PARAMS_END : self.afterElse,
+            MS.ITEM_PARAMS_VALUE_STRING:self.afterString,
+            MS.ITEM_PARAMS_VALUE_NUMBER:self.afterNumber,
+            MS.ITEM_PARAMS_END_STRING : self.afterElse,
+            MS.ITEM_PARAMS_END_NUMBER : self.afterElse,
             MS.OBJECT_END : self.afterElse,
                 }
         next_states[self.state]()
@@ -144,19 +153,26 @@ class JsonMachine(BaseModel):
     def afterKey(self):
         self.state = MS(self.params[self.params_index][1])
 
-    def afterValue(self):
+    def afterNumber(self):
         self.params_index += 1
         if self.params_index < len(self.params):
             self.state = MS.ITEM_PARAMS_KEY
         else:
-            self.state = MS.ITEM_PARAMS_END 
+            self.state = MS.ITEM_PARAMS_END_NUMBER 
 
+    def afterString(self):
+        self.params_index += 1
+        if self.params_index < len(self.params):
+            self.state = MS.ITEM_PARAMS_KEY
+        else:
+            self.state = MS.ITEM_PARAMS_END_STRING
     def afterElse(self):
         next_state = {
             MS.START:MS.ITEM_NAME_VALUE,
             MS.ITEM_NAME_VALUE:MS.ITEM_PARAMS_START,
             MS.ITEM_PARAMS_START: MS.ITEM_PARAMS_KEY,
-            MS.ITEM_PARAMS_END:MS.OBJECT_END,
+            MS.ITEM_PARAMS_END_NUMBER:MS.OBJECT_END,
+            MS.ITEM_PARAMS_END_STRING:MS.OBJECT_END,
         }
         self.state = next_state[self.state]
     
@@ -164,7 +180,8 @@ class JsonMachine(BaseModel):
         patterns = {
                 MS.START: f"\t{{\n\t\t\"prompt\": \"{self.prompt}\",\n\t\t\"name\": ",
                 MS.ITEM_PARAMS_START: "\t\t\"parameters\": {" ,
-                MS.ITEM_PARAMS_END: "\n\t}\n",
+                MS.ITEM_PARAMS_END_NUMBER: "\n\t}\n",
+                MS.ITEM_PARAMS_END_STRING: "\t}\n",
             }
         return [patterns[self.state]]
 

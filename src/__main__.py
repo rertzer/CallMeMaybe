@@ -19,7 +19,8 @@ try:
     functions = gd.get_functions(files.functions_definition)
 
     harness = Harness(inputs=inputs, functions=functions)
-    for index in range(len(inputs)):
+    strings = (2,3,4,5,8,9,10)
+    for index in strings: #range(len(inputs)):
         harness.run(index)
     # print(harness.getResponse())
 except (

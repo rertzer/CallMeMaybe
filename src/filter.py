@@ -32,8 +32,15 @@ class FilterString(Filter):
     def filter(self, chunk: str, logits: Logits)->Logits:
         for index, token in enumerate(logits.vocab):
             extended_chunk = chunk + token
-            if not re.search(self.patterns[0], extended_chunk):
-                logits.all_logits[index] = -math.inf
+            # if not re.search(self.patterns[0], extended_chunk):
+            if len(extended_chunk) > 2:
+                moelle = extended_chunk[0:-2]
+                if moelle.find('"') != -1:
+                    logits.all_logits[index] = -math.inf
+                elif extended_chunk[-2] == '"' and extended_chunk[-1] != self.patterns[0]:
+                    # if index < 1000:
+                    #     print(f"beurk|{extended_chunk}|")
+                    logits.all_logits[index] = -math.inf
         return logits
 
 class FilterNumber(Filter):

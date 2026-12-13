@@ -58,12 +58,12 @@ class JsonMachine(BaseModel):
                 MS.ITEM_NAME_VALUE: (ft.Filter, self.getFuncNames),
                 MS.ITEM_PARAMS_START: (ft.Filter, self.getPattern),
                 MS.ITEM_PARAMS_KEY: (ft.Filter, self.getParamNamePattern),
-                MS.ITEM_PARAMS_VALUE_NUMBER: (ft.FilterNumber, self.getNumberStop),
-                MS.ITEM_PARAMS_VALUE_STRING : (ft.FilterString, self.getRegex),
+                MS.ITEM_PARAMS_VALUE_NUMBER: (ft.FilterNumber, self.getStop),
+                MS.ITEM_PARAMS_VALUE_STRING : (ft.FilterString, self.getStop),
                 MS.ITEM_PARAMS_END_NUMBER: (ft.Filter, self.getPattern),
                 MS.ITEM_PARAMS_END_STRING: (ft.Filter, self.getPattern),
                 }
-        # print("SET FILTER", self.state)
+        print("SET FILTER", self.state)
         filter = filters[self.state]
         self.filter = filter[0](patterns=filter[1]())
 
@@ -73,13 +73,7 @@ class JsonMachine(BaseModel):
     def getFuncNames(self)-> list[str]:
         return [f"\"{func["name"]}\",\n" for func in self.functions]
 
-    def getRegex(self)-> list[str]:
-        pattern = r'^"(?:[^"}\\])*"?\Z'
-        if self.params_index == len(self.params) - 1:
-            pattern = r'^"(?:[^"}\\])*(?:"|"}|"}\n)?\Z'
-        return [pattern]
-
-    def getNumberStop(self)-> list[str]:
+    def getStop(self)-> list[str]:
         if self.params_index == len(self.params) - 1:
             return ["}"]
         return [","]
@@ -120,13 +114,10 @@ class JsonMachine(BaseModel):
         return self.chunk == self.getParamNamePattern()[0]
 
     def isNumberValuePatternComplete(self)-> bool:
-        return self.number_machine.isNumber(self.chunk, self.getNumberStop()[0])
+        return self.number_machine.isNumber(self.chunk, self.getStop()[0])
 
     def isStringValuePatternComplete(self)-> bool:
-        pattern = r'^"(?:[^"\\])*"\Z'
-        if self.params_index == len(self.params) -1 :
-            pattern = r'^"(?:[^"\\])*"}\n\Z'
-        return bool(re.search(pattern, self.chunk))
+        return len(self.chunk)> 2 and self.chunk[-2:] == "\""  + self.getStop()[0]
 
     def setParams(self, parameters: str | dict[str, Any])->None:
         assert isinstance(parameters, dict)
@@ -181,12 +172,12 @@ class JsonMachine(BaseModel):
                 MS.START: f"\t{{\n\t\t\"prompt\": \"{self.prompt}\",\n\t\t\"name\": ",
                 MS.ITEM_PARAMS_START: "\t\t\"parameters\": {" ,
                 MS.ITEM_PARAMS_END_NUMBER: "\n\t}\n",
-                MS.ITEM_PARAMS_END_STRING: "\t}\n",
+                MS.ITEM_PARAMS_END_STRING: "\n\t}\n",
             }
         return [patterns[self.state]]
 
     def getParamNamePattern(self)->list[str]:
-        pattern =  f"\"{self.params[self.params_index][0]}\": "
+        pattern =  f"\"{self.params[self.params_index][0]}\": \""
         if self.params_index != 0:
             pattern = " " + pattern
         return [pattern]

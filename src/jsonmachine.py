@@ -177,7 +177,9 @@ class JsonMachine(BaseModel):
         return [patterns[self.state]]
 
     def getParamNamePattern(self)->list[str]:
-        pattern =  f"\"{self.params[self.params_index][0]}\": \""
+        pattern =  f"\"{self.params[self.params_index][0]}\": "
+        if self.params[self.params_index][1] == "string":
+            pattern += "\""
         if self.params_index != 0:
             pattern = " " + pattern
         return [pattern]

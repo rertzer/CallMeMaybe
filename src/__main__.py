@@ -20,7 +20,7 @@ try:
 
     harness = Harness(inputs=inputs, functions=functions)
     strings = (2,3,4,5,8,9,10)
-    for index in strings: #range(len(inputs)):
+    for index in range(len(inputs)):
         harness.run(index)
     # print(harness.getResponse())
 except (

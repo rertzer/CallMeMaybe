@@ -2,6 +2,7 @@
 # pensieve.md
 vocab.json
 regi.py
+data/output/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

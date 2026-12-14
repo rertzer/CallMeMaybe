@@ -13,7 +13,7 @@ print("Functions definition:", files.functions_definition)
 print("Input file:", files.input)
 print("Output file:", files.output)
 
-output = "[\n"
+output = ""
 
 
 try:
@@ -22,12 +22,17 @@ try:
 
     harness = Harness(inputs=inputs, functions=functions)
     strings = (2,3,4,5,8,9,10)
-    for index in (8,): #range(len(inputs)):
-        harness.run(index, last= index == len(inputs) -1)
-        output += harness.getResponse()
-           
+    for index in range(len(inputs)):
+        position = "middle"
+        if index == 0:
+           position = "first"
+        elif index == len(inputs) -1:
+           position = "last"
+        harness.run(index, position=position )
+        output += harness.getAnswer()
+
+    gd.save_data(files.output, output)   
     # print(f"OUTPUT |{output}|")
-        # print(harness.getResponse())
 except (
     FileNotFoundError,
     PermissionError,

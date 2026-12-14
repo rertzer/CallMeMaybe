@@ -33,9 +33,9 @@ class JsonMachine(BaseModel):
     params_index: int = 0
     number_machine: NumberMachine = NumberMachine()
     filter: ft.Filter | None = None 
-    last: bool = False
+    position: str = "" 
 
-    def initialize(self, prompt:str, last:bool):
+    def initialize(self, prompt:str, position:str):
         self.selected_function = ""
         self.current_param = ("","")
         self.state: MachineState = MS.START
@@ -45,7 +45,7 @@ class JsonMachine(BaseModel):
         self.params_index = 0
         self.number_machine.initialize()
         self.filter = None
-        self.last = last
+        self.position = position
 
 
     def filterLogits(self, logits: Logits) -> Logits:
@@ -173,12 +173,17 @@ class JsonMachine(BaseModel):
         patterns = {
                 MS.START: f"\t{{\n\t\t\"prompt\": \"{self.prompt}\",\n\t\t\"name\": ",
                 MS.ITEM_PARAMS_START: "\t\t\"parameters\": {" ,
-                MS.ITEM_PARAMS_END_NUMBER: "\n\t}\n",
-                MS.ITEM_PARAMS_END_STRING: "\n\t}\n",
+                MS.ITEM_PARAMS_END_NUMBER: "\n\t}",
+                MS.ITEM_PARAMS_END_STRING: "\n\t}",
             }
         pattern =patterns[self.state] 
-        if self.last and (self.state == MS.ITEM_PARAMS_END_NUMBER or self.state == MS.ITEM_PARAMS_END_STRING):
-            pattern += "]\n"
+        if self.state == MS.START and self.position == "first":
+            pattern = "[\n" + pattern
+        if self.state == MS.ITEM_PARAMS_END_NUMBER or self.state == MS.ITEM_PARAMS_END_STRING:
+            if self.position == "last":
+                pattern += "\n]\n"
+            else:
+                pattern += ",\n"
         return [pattern]
 
     def getParamNamePattern(self)->list[str]:

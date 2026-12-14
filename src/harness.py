@@ -19,7 +19,7 @@ class Harness(BaseModel):
     prompt_embeddings: list[int] = []
     llm: SLM = SLM() 
     logits: Logits = Logits()
-    last: bool= False
+    position:str = "" 
 
     @model_validator(mode="before")
     @classmethod
@@ -32,11 +32,11 @@ class Harness(BaseModel):
     def getResponse(self) -> str:
         return self.prompt
 
-    def getAnswoer(self) -> str:
+    def getAnswer(self) -> str:
         return self.answer
 
-    def run(self, index: int = 0, last:bool = False):
-        self.last = last
+    def run(self, index: int = 0, position:str=""):
+        self.position = position
         prompt = self.inputs[index]["prompt"]
         self.answerPrompt(prompt)
 
@@ -45,7 +45,7 @@ class Harness(BaseModel):
         prompt = prompt.replace('"', '\\"')
         print(f"prompt is: {prompt}")
         self.prompt = build_prompt(self.functions, prompt )
-        self.machine.initialize(prompt, self.last)
+        self.machine.initialize(prompt, self.position)
         # print(f"Prompt: {self.prompt}")
         self.answer = ""
         self.encodePrompt()

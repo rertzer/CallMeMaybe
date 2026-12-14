@@ -9,6 +9,7 @@ export UV_TOOL_BIN_DIR=$(INSTALL_DIR_UV)/bin
 
 install:
 	uv sync	 
+	mkdir data/output/
 	@echo "Call Me Maybe Installed" 
 
 run:

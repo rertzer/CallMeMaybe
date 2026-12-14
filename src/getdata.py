@@ -36,3 +36,7 @@ def get_functions(filename:str) -> FunctionsData:
     ):
         raise ValueError('Invalid functions definition file format')
     return data
+
+def save_data(filename: str, data: str)-> None:
+    with open(filename, "w") as f:
+        f.write(data)

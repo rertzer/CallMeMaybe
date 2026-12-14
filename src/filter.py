@@ -32,12 +32,6 @@ class FilterString(Filter):
     def filter(self, chunk: str, logits: Logits)->Logits:
         for index, token in enumerate(logits.vocab):
             extended_chunk = chunk + token
-            # if not re.search(self.patterns[0], extended_chunk):
-            # if len(extended_chunk) > 1:
-            #     moelle = extended_chunk[0:-2]
-            #     if moelle.find('"') != -1:
-            #         logits.all_logits[index] = -math.inf
-            #     elif extended_chunk[-2] == '"' and extended_chunk[-1] != self.patterns[0]:
             if not self.checkString(extended_chunk):
                     logits.all_logits[index] = -math.inf
         return logits
@@ -45,6 +39,8 @@ class FilterString(Filter):
     def checkString(self, chunk:str) ->bool:
         if len(chunk) == 1:
             return True 
+        if "\\\"}" in chunk:
+            return False
         marrow = chunk[:-2]
         escaped, quote = self.checkQuote(marrow)
         if quote:

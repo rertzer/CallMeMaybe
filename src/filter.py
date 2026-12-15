@@ -25,7 +25,11 @@ class Filter(BaseModel):
     def isPrefix(self, chunk:str, pattern:str)->bool:
             return chunk == pattern[:len(chunk)] and len(chunk) <= len(pattern)
 
-
+    def complete(self, chunk:str)->bool:
+        for  pattern in self.patterns:
+            if chunk == pattern:
+                return True
+        return False
 
 class FilterString(Filter):
 
@@ -43,32 +47,10 @@ class FilterString(Filter):
         if quote != -1:
             return chunk[quote:] == self.patterns[0]
         return True
-        # if len(chunk) == 1:
-        #     return True 
-        # if "\\\"}" in chunk:
-        #     return False
-        # marrow = chunk[:-2]
-        # escaped, quote = self.checkQuote(marrow)
-        # if quote:
-        #     return False
-        # else:
-        #     if escaped:
-        #         if chunk[-2] == "\"":
-        #             return False
-        #     else:
-        #         return chunk[-2:] is self.patterns[0]
-        # return True
 
-    def checkQuote(self, chunk:str) -> tuple[bool, bool]:
-        escaped = False
-        for c in chunk:
-            if escaped:
-                escaped = False
-            else:
-                if c == "\"":
-                   return (escaped, True) 
-                escaped = c == "\\"
-        return (escaped, False)
+    def complete(self,chunk:str)-> bool:
+        stop_len = len(self.patterns[0])
+        return len(chunk)>= stop_len and chunk[-stop_len:] ==  self.patterns[0]
 
 class FilterNumber(Filter):
     number_machine: NumberMachine = NumberMachine()
@@ -79,3 +61,6 @@ class FilterNumber(Filter):
             if not self.number_machine.isNumberPrefix(extended_chunk, self.patterns[0]):
                 logits.all_logits[index] = -math.inf
         return logits
+
+    def complete(self, chunk):
+        return self.number_machine.isNumber(chunk, self.patterns[0])

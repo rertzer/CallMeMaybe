@@ -9,6 +9,7 @@ from .getdata import InputData
 from .getdata import FunctionsData
 from .prompt import build_prompt
 from .jsonmachine import JsonMachine
+from .position import Position as PS
 
 class Harness(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -20,7 +21,7 @@ class Harness(BaseModel):
     prompt_embeddings: list[int] = []
     llm: SLM = SLM() 
     logits: Logits = Logits()
-    position:str = "" 
+    position: PS = PS.MIDDLE 
     total_tokens:int = 0
     llm_time:float = 0.0
 
@@ -38,7 +39,7 @@ class Harness(BaseModel):
     def getAnswer(self) -> str:
         return self.answer
 
-    def run(self, index: int = 0, position:str=""):
+    def run(self, index: int = 0, position: PS = PS.MIDDLE):
         self.position = position
         prompt = self.inputs[index]["prompt"]
         self.answerPrompt(prompt)

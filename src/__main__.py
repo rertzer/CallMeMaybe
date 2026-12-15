@@ -4,6 +4,7 @@ import sys
 from . import getdata as gd
 from .arguments import parse_arguments
 from .harness import Harness
+from .position import getPosition
 import time
 
 start = time.perf_counter()
@@ -24,12 +25,8 @@ try:
     harness = Harness(inputs=inputs, functions=functions)
     strings = (2,3,4,5,8,9,10)
     for index in range(len(inputs)):
-        position = "middle"
-        if index == 0:
-           position = "first"
-        elif index == len(inputs) -1:
-           position = "last"
-        harness.run(index, position=position )
+    
+        harness.run(index, position=getPosition(index, len(inputs)) )
         output += harness.getAnswer()
 
     gd.save_data(files.output, output)   

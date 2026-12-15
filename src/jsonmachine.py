@@ -4,8 +4,8 @@ from pydantic import BaseModel
 from enum import Enum
 from .getdata import FuncData, FunctionsData
 from .logits import Logits
-from .numbermachine import NumberMachine
 from . import filter as ft
+from .position import Position as PS
 
 class MachineState(Enum):
     START = "OBJECT START"
@@ -28,11 +28,10 @@ class JsonMachine(BaseModel):
     prompt: str = ""
     params: list[tuple[str,str]] = []
     params_index: int = 0
-    number_machine: NumberMachine = NumberMachine()
     filter: ft.Filter | None = None 
-    position: str = "" 
+    position:  PS = PS.MIDDLE 
 
-    def initialize(self, prompt:str, position:str):
+    def initialize(self, prompt:str, position: PS ):
         self.selected_function = ""
         self.current_param = ("","")
         self.state: MachineState = MS.START
@@ -40,7 +39,6 @@ class JsonMachine(BaseModel):
         self.prompt = prompt
         self.params = []
         self.params_index = 0
-        self.number_machine.initialize()
         self.filter = None
         self.position = position
 
@@ -53,21 +51,21 @@ class JsonMachine(BaseModel):
 
     def setFilter(self):
         filters = {
-                MS.START: (ft.Filter, self.getPatternStart), 
-                MS.ITEM_NAME_VALUE: (ft.Filter, self.getFuncNames),
-                MS.ITEM_PARAMS_START: (ft.Filter, self.getPatternParamStart),
-                MS.ITEM_PARAMS_KEY: (ft.Filter, self.getParamNamePattern),
-                MS.ITEM_PARAMS_VALUE_NUMBER: (ft.FilterNumber, self.getStopNumber),
-                MS.ITEM_PARAMS_VALUE_STRING : (ft.FilterString, self.getStopString),
-                MS.ITEM_PARAMS_END: (ft.Filter, self.getPatternParamsEnd),
-                }
+            MS.START: (ft.Filter, self.getPatternStart), 
+            MS.ITEM_NAME_VALUE: (ft.Filter, self.getFuncNames),
+            MS.ITEM_PARAMS_START: (ft.Filter, self.getPatternParamStart),
+            MS.ITEM_PARAMS_KEY: (ft.Filter, self.getParamNamePattern),
+            MS.ITEM_PARAMS_VALUE_NUMBER: (ft.FilterNumber, self.getStopNumber),
+            MS.ITEM_PARAMS_VALUE_STRING : (ft.FilterString, self.getStopString),
+            MS.ITEM_PARAMS_END: (ft.Filter, self.getPatternParamsEnd),
+            }
         print("SET FILTER", self.state)
         filter = filters[self.state]
         self.filter = filter[0](patterns=filter[1]())
 
     def getPatternStart(self)->list[str]:
         pattern = f"\t{{\n\t\t\"prompt\": \"{self.prompt}\",\n\t\t\"name\": "
-        if self.position == "first":
+        if self.position == PS.FIRST:
             pattern = "[\n" + pattern
         return [pattern]
 
@@ -75,7 +73,7 @@ class JsonMachine(BaseModel):
         return ["\t\t\"parameters\": {"]
 
     def getPatternParamsEnd(self)->list[str]:
-        if self.position == "last":
+        if self.position == PS.LAST:
             return ["\t}\n]\n"]
         return ["\t},\n"]
 
@@ -95,15 +93,18 @@ class JsonMachine(BaseModel):
 
     def getStopNumber(self)-> list[str]:
         stop = ","
-        if self.params_index == len(self.params) - 1:
+        if self.isLastParam():
             stop = "}\n"
         return [stop]
 
     def getStopString(self)->list[str]:
         stop = "\","
-        if self.params_index == len(self.params) - 1:
+        if self.isLastParam():
             stop = "\"}\n"
         return [stop]
+
+    def isLastParam(self)->bool:
+        return self.params_index == len(self.params) - 1 
 
     def addToken(self, next_token:str) -> None:
         self.chunk += next_token
@@ -116,8 +117,8 @@ class JsonMachine(BaseModel):
             MS.ITEM_NAME_VALUE: self.isNamePatternComplete,
             MS.ITEM_PARAMS_START:self.isPatternComplete, 
             MS.ITEM_PARAMS_KEY: self.isPatternComplete,
-            MS.ITEM_PARAMS_VALUE_NUMBER : self.isNumberValuePatternComplete,
-            MS.ITEM_PARAMS_VALUE_STRING:self.isStringValuePatternComplete,
+            MS.ITEM_PARAMS_VALUE_NUMBER : self.isValuePatternComplete,
+            MS.ITEM_PARAMS_VALUE_STRING:self.isValuePatternComplete,
             MS.ITEM_PARAMS_END:self.isPatternComplete, 
         }
         return complete_func[self.state]() 
@@ -141,13 +142,8 @@ class JsonMachine(BaseModel):
                 return True
         return False
 
-    def isNumberValuePatternComplete(self)-> bool:
-        return self.number_machine.isNumber(self.chunk, self.getStopNumber()[0])
-
-    def isStringValuePatternComplete(self)-> bool:
-        stop_len = len(self.getStopString()[0])
-        print(f"|{self.chunk[-stop_len:]}|, |{self.getStopString()[0]}|")
-        return len(self.chunk)>= stop_len and self.chunk[-stop_len:] ==  self.getStopString()[0]
+    def isValuePatternComplete(self)-> bool:
+        return self.filter.complete(self.chunk)
 
     def setParams(self, parameters: str | dict[str, Any])->None:
         assert isinstance(parameters, dict)
@@ -180,7 +176,6 @@ class JsonMachine(BaseModel):
         else:
             self.state = MS.ITEM_PARAMS_END 
 
-
     def afterElse(self):
         next_state = {
             MS.START:MS.ITEM_NAME_VALUE,
@@ -193,4 +188,3 @@ class JsonMachine(BaseModel):
     def finished(self)->bool:
         return self.state == MS.OBJECT_END
 
-  

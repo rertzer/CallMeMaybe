@@ -4,8 +4,9 @@ import sys
 from . import getdata as gd
 from .arguments import parse_arguments
 from .harness import Harness
+import time
 
-
+start = time.perf_counter()
 files: argparse.Namespace = parse_arguments()
 
 
@@ -44,4 +45,7 @@ except (
     print(f"Error : {e}", file=sys.stderr)
     sys.exit(1)
 
-
+end = time.perf_counter()
+elapsed = end - start
+print(f"Total time: {elapsed:.3f} seconds")
+harness.getStats()

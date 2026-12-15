@@ -1,4 +1,5 @@
 import torch
+import time
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import model_validator
@@ -20,6 +21,8 @@ class Harness(BaseModel):
     llm: SLM = SLM() 
     logits: Logits = Logits()
     position:str = "" 
+    total_tokens:int = 0
+    llm_time:float = 0.0
 
     @model_validator(mode="before")
     @classmethod
@@ -66,9 +69,17 @@ class Harness(BaseModel):
         self.prompt_embeddings = prompt_embeddings[0]
 
     def getNextToken(self) -> int:
+        before_llm = time.perf_counter()
         raw_logits = self.llm.get_logits_from_input_ids(self.prompt_embeddings)
+        after_llm = time.perf_counter()
+        self.llm_time += after_llm - before_llm
         self.logits.setAllLogits(raw_logits)
         self.logits = self.machine.filterLogits(self.logits)
         next_token = self.logits.selectNextToken()
         self.machine.addToken(self.llm.decode([next_token]))
+        self.total_tokens += 1
         return next_token
+
+    def getStats(self):
+        print(f"Number of tokens: {self.total_tokens}")
+        print(f"llm time: {self.llm_time: .3f} seconds")

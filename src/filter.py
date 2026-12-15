@@ -37,17 +37,27 @@ class FilterString(Filter):
         return logits
 
     def checkString(self, chunk:str) ->bool:
-        if len(chunk) == 1:
-            return True 
-        if "\\\"}" in chunk:
+        if "\\\"" in chunk:
             return False
-        marrow = chunk[:-2]
-        escaped, quote = self.checkQuote(marrow)
-        if quote:
-            return False
-        if not escaped:
-            return chunk[-2] != '"' or chunk[-1] == self.patterns[0]
+        quote = chunk.find("\"")
+        if quote != -1:
+            return chunk[quote:] == self.patterns[0]
         return True
+        # if len(chunk) == 1:
+        #     return True 
+        # if "\\\"}" in chunk:
+        #     return False
+        # marrow = chunk[:-2]
+        # escaped, quote = self.checkQuote(marrow)
+        # if quote:
+        #     return False
+        # else:
+        #     if escaped:
+        #         if chunk[-2] == "\"":
+        #             return False
+        #     else:
+        #         return chunk[-2:] is self.patterns[0]
+        # return True
 
     def checkQuote(self, chunk:str) -> tuple[bool, bool]:
         escaped = False

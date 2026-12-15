@@ -2,7 +2,8 @@ import json
 from typing import Any
 
 type InputData = list[dict[str, str]]
-type FunctionsData = list[dict[str, str | dict[str, Any]]]
+type FuncData = dict[str, str | dict[str, Any]]
+type FunctionsData = list[FuncData]
 
 def get_data_json(file_name: str) -> Any:
     with open(file_name, "r") as f:

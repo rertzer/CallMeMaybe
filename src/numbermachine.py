@@ -9,6 +9,7 @@ class NumberStatus(Enum):
     INTEGER = "INTEGER"
     DOT = "DOT"
     FRACTIONAL = "FRACTIONAL"
+    STOP = "STOP"
     ERROR = "ERROR"
     FINISHED = "FINISHED"
 
@@ -17,6 +18,7 @@ NS = NumberStatus
 class NumberMachine(BaseModel):
     current: str = ""
     stop:str = ""
+    stop_index: int = 0
     status : NumberStatus = NS.SIGN
 
     def initialize(self):
@@ -43,6 +45,7 @@ class NumberMachine(BaseModel):
                     NS.INTEGER  : self.proceedInteger,
                     NS.DOT : self.proceedDot,
                     NS.FRACTIONAL : self.proceedFractional,
+                    NS.STOP : self.proceedStop,
                     }
             item = self.current[0]
             self.current = self.current[1:]
@@ -78,7 +81,19 @@ class NumberMachine(BaseModel):
             self.status = NS.ERROR
     
     def proceedFractional(self, item:str):
-        if item == self.stop and not self.current:
-            self.status = NS.FINISHED
+        if item == self.stop[0]:
+            self.status = NS.STOP
+            self.proceedStop(item) 
         elif not item.isdigit():
+            self.status = NS.ERROR
+
+    def proceedStop(self, item:str):
+        if not self.stop:
+            self.status = NS.ERROR
+        elif item == self.stop[0]:
+            if len(self.stop) == 1 and not self.current:
+                self.status = NS.FINISHED
+            else:
+                self.stop = self.stop[1:]
+        else:
             self.status = NS.ERROR

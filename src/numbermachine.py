@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from concurrent.futures import ProcessPoolExecutor
 from enum import Enum
 
 
@@ -17,27 +18,27 @@ NS = NumberStatus
 
 class NumberMachine(BaseModel):
     current: str = ""
-    stop:str = ""
+    stop:str
     stop_index: int = 0
     status : NumberStatus = NS.SIGN
 
     def initialize(self):
         self.current = ""
-        self.stop = ""
-        self.status = NS.SIGN
+        self.status= NS.SIGN
+        self.stop_index = 0
 
-    def isNumberPrefix(self, chunk:str, stop:str)-> bool:
-        self.proceed(chunk, stop)
+    def isNumberPrefix(self, chunk:str)-> bool:
+        self.proceed(chunk)
         return self.status != NS.ERROR 
 
-    def isNumber(self, chunk:str, stop:str)->bool:
-        self.proceed(chunk, stop)
+    def isNumber(self, chunk:str)->bool:
+        self.proceed(chunk)
         return self.status == NS.FINISHED
 
-    def proceed(self, chunk:str, stop:str):
-        self.stop = stop
+    def proceed(self, chunk:str):
         self.status = NS.SIGN
         self.current = chunk
+        self.stop_index = 0
         while self.status != NS.ERROR and self.current:
             proceed = {
                     NS.SIGN : self.proceedSign,
@@ -88,12 +89,12 @@ class NumberMachine(BaseModel):
             self.status = NS.ERROR
 
     def proceedStop(self, item:str):
-        if not self.stop:
+        if self.stop_index == len(self.stop):
             self.status = NS.ERROR
-        elif item == self.stop[0]:
-            if len(self.stop) == 1 and not self.current:
+        elif item == self.stop[self.stop_index]:
+            if self.stop_index == len(self.stop) - 1 and not self.current:
                 self.status = NS.FINISHED
             else:
-                self.stop = self.stop[1:]
+                self.stop_index += 1
         else:
             self.status = NS.ERROR

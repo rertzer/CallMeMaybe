@@ -123,7 +123,7 @@ class Logits(BaseModel):
             self.all_logits[index] = self.soft_exp(value)/ norm_factor
 
     def soft_exp(self, logit) -> float:
-        TEMP = 1
+        TEMP = 0.5
         return math.exp(logit / TEMP)
 
     def Ksoftmax(self, logits: list[tuple[int, float]]) -> list[tuple[int, float]]:

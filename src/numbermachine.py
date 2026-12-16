@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from pydantic import model_validator
 from pydantic import ConfigDict
 from concurrent.futures import ProcessPoolExecutor
 from enum import Enum
@@ -21,7 +22,22 @@ class NumberMachine(BaseModel):
     stop:str
     stop_index: int = 0
     status : NumberStatus = NS.SIGN
+    proceed_dict: dict = {}
 
+    @model_validator(mode="after")
+    def setProceed(self):
+        if not self.proceed_dict:
+            self.proceed_dict = {
+                NS.SIGN: self.proceedSign,
+                NS.FIRST_INTEGER: self.proceedFirstInteger,
+                NS.INTEGER: self.proceedInteger,
+                NS.DOT: self.proceedDot,
+                NS.FRACTIONAL: self.proceedFractional,
+                NS.STOP: self.proceedStop,
+            }
+        return self
+
+    
     def initialize(self):
         self.current = ""
         self.status= NS.SIGN
@@ -39,19 +55,11 @@ class NumberMachine(BaseModel):
         self.status = NS.SIGN
         self.current = chunk
         self.stop_index = 0
+        
         while self.status != NS.ERROR and self.current:
-            proceed = {
-                    NS.SIGN : self.proceedSign,
-                    NS.FIRST_INTEGER  : self.proceedFirstInteger,
-                    NS.INTEGER  : self.proceedInteger,
-                    NS.DOT : self.proceedDot,
-                    NS.FRACTIONAL : self.proceedFractional,
-                    NS.STOP : self.proceedStop,
-                    }
             item = self.current[0]
             self.current = self.current[1:]
-            proceed[self.status](item)
-
+            self.proceed_dict[self.status](item)
 
     def proceedSign(self, item:str):
         if item == "-":

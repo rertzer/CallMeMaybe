@@ -4,8 +4,6 @@ from .getdata import FunctionsData
 def build_prompt(functions: FunctionsData, user_prompt: str) ->str:
     prompt_form : str = \
     f"""
-You are a helpful and accurate agent.
-Your task is to answer the user's questions by calling the appropriate function based on its description with the appropriate parameters in JSON format.
 FUNCTIONS: {json.dumps(functions)}
 
 OUTPUT FORMAT EXAMPLES:
@@ -29,18 +27,6 @@ OUTPUT FORMAT EXAMPLES:
 "name": "fn_reverse_string",
 "parameters": {{"s": "coconut"}}
 }},
-{{
-"prompt": "Greet Gretta",
-"name": "fn_greet",
-"parameters": {{"name": "Gretta"}}
-}},
-{{
-"prompt": "Substitute the word 'bird' with 'snake' in 'Birds sing silently in the spring'",
-"name": "fn_substitute_string_with_regex"
-"parameters": {{"source_string": "Birds sing silently in the spring", "regex": "bird", "replacement": "snake"}}
-}}
-
-
 
 USER PROMPT: {user_prompt}
 

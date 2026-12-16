@@ -1,10 +1,37 @@
 import math
-import re
 from pydantic import BaseModel
 from pydantic import model_validator
 from concurrent.futures import ProcessPoolExecutor
 from .logits import Logits
 from .numbermachine import NumberMachine
+
+_worker_machine = None
+_stop = "" 
+_stop_len = 0
+_chunk = ""
+
+def init_number_worker(machine, chunk):
+    global _worker_machine
+    global _chunk
+    _worker_machine = machine
+    _chunk = chunk
+
+def init_string_worker(chunk, stop):
+    global _chunk
+    global _stop
+    global _stop_len
+ 
+    _chunk = chunk
+    _stop = stop
+    _stop_len = len(stop)
+
+def process_number_logit(item: tuple[str, int]):
+    token, value = item
+    extended_chunk = _chunk + token
+    if not _worker_machine.isNumberPrefix(extended_chunk):
+        value = -math.inf 
+    return value
+
 
 class Filter(BaseModel):
     patterns : list[str]
@@ -36,8 +63,10 @@ class Filter(BaseModel):
         return False
 
 class FilterString(Filter):
+    stop_len :int = 0
 
     def filter(self, chunk: str, logits: Logits)->Logits:
+        self.stop_len = len(self.patterns[0])
         for index, token in enumerate(logits.vocab):
             extended_chunk = chunk + token
             if not self.checkString(extended_chunk):
@@ -47,10 +76,12 @@ class FilterString(Filter):
     def checkString(self, chunk:str) ->bool:
         if "\\\"" in chunk:
             return False
-        quote = chunk.find("\"")
-        if quote != -1:
-            return chunk[quote:] == self.patterns[0]
+        if len(chunk) >= self.stop_len and chunk[-self.stop_len] == "\"":
+            for i, c in enumerate(self.patterns[0]):
+                if chunk[-self.stop_len+i] != c:
+                    return False
         return True
+        
 
     def complete(self,chunk:str)-> bool:
         stop_len = len(self.patterns[0])
@@ -69,19 +100,27 @@ class FilterNumber(Filter):
     def filter(self, chunk: str, logits: Logits)->Logits:
         self.chunk = chunk
         self.logits = logits
-        for index, token in enumerate(logits.vocab):
-            extended_chunk = chunk + token
-            if not self.number_machine.isNumberPrefix(extended_chunk):
-                logits.all_logits[index] = -math.inf
-        return self.logits
-
-
-    # def process_logit(self, item: tuple[int, str]):
-    #     index, token = item
-    #     extended_chunk = self.chunk + token
-    #     if not self.number_machine.isNumberPrefix(extended_chunk, self.patterns[0]):
-    #         self.logits.all_logits[index] = -math.inf
         
+        results = None
+        with ProcessPoolExecutor(max_workers= 6,
+                                 initializer=init_number_worker,
+                                 initargs=(self.number_machine,self.chunk)
+                                 ) as executor:
+            results = executor.map(
+            process_number_logit,
+            zip(logits.vocab, logits.all_logits),
+            chunksize=1000)
+        self.logits.all_logits = list(results)
+        return self.logits 
+
+
+        # for index, token in enumerate(logits.vocab):
+        #     extended_chunk = chunk + token
+        #     if not self.number_machine.isNumberPrefix(extended_chunk):
+        #         logits.all_logits[index] = -math.inf
+        # return self.logits
+
+  
 
 
     def complete(self, chunk):

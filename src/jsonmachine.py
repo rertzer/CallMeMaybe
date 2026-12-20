@@ -1,10 +1,9 @@
-import re
 from typing import Any
 from pydantic import BaseModel
 from enum import Enum
-from .getdata import FuncData, FunctionsData
+from .getdata import  FunctionsData
 from .logits import Logits
-from . import filter as ft
+from . import state as st
 from .position import Position as PS
 
 class MachineState(Enum):
@@ -28,80 +27,42 @@ class JsonMachine(BaseModel):
     prompt: str = ""
     params: list[tuple[str,str]] = []
     params_index: int = 0
-    filter: ft.Filter | None = None 
     position:  PS = PS.MIDDLE 
+    state_machine: st.State | None = None
 
     def initialize(self, prompt:str, position: PS ):
         self.selected_function = ""
         self.current_param = ("","")
         self.state: MachineState = MS.START
+        self.state_machine = None 
         self.chunk: str = ""
         self.prompt = prompt
         self.params = []
         self.params_index = 0
-        self.filter = None
         self.position = position
 
 
     def filterLogits(self, logits: Logits) -> Logits:
-        if not self.filter:
-            self.setFilter() 
-        assert isinstance(self.filter, ft.Filter)
-        return self.filter.filter(self.chunk, logits) 
+        if not self.state_machine:
+            print("SET STATE", self.state)
+            if self.state == MS.START:
+                self.state_machine = st.StateStart()
+            elif self.state == MS.ITEM_NAME_VALUE:
+                self.state_machine = st.StateNameValue()
+            elif self.state == MS.ITEM_PARAMS_START:
+                self.state_machine = st.StateParamsStart()
+            elif self.state == MS.ITEM_PARAMS_KEY:
+                self.state_machine = st.StateParamKey()
+            elif self.state == MS.ITEM_PARAMS_VALUE_NUMBER:
+                self.state_machine = st.StateParamValueNumber()
+            elif self.state == MS.ITEM_PARAMS_VALUE_STRING:
+                self.state_machine = st.StateParamValueString()
+            elif self.state == MS.ITEM_PARAMS_END:
+                self.state_machine = st.StateParamsEnd()
+        assert isinstance(self.state_machine, st.State)
+        self.state_machine.initialize(machine=self)
+        return self.state_machine.filterLogits(self.chunk, logits)
 
-    def setFilter(self):
-        filters = {
-            MS.START: (ft.Filter, self.getPatternStart), 
-            MS.ITEM_NAME_VALUE: (ft.Filter, self.getFuncNames),
-            MS.ITEM_PARAMS_START: (ft.Filter, self.getPatternParamStart),
-            MS.ITEM_PARAMS_KEY: (ft.Filter, self.getParamNamePattern),
-            MS.ITEM_PARAMS_VALUE_NUMBER: (ft.FilterNumber, self.getStopNumber),
-            MS.ITEM_PARAMS_VALUE_STRING : (ft.FilterString, self.getStopString),
-            MS.ITEM_PARAMS_END: (ft.Filter, self.getPatternParamsEnd),
-            }
-        print("SET FILTER", self.state)
-        filter = filters[self.state]
-        self.filter = filter[0](patterns=filter[1]())
-
-    def getPatternStart(self)->list[str]:
-        pattern = f"\t{{\n\t\t\"prompt\": \"{self.prompt}\",\n\t\t\"name\": "
-        if self.position == PS.FIRST:
-            pattern = "[\n" + pattern
-        return [pattern]
-
-    def getPatternParamStart(self)->list[str]:
-        return ["\t\t\"parameters\": {"]
-
-    def getPatternParamsEnd(self)->list[str]:
-        if self.position == PS.LAST:
-            return ["\t}\n]\n"]
-        return ["\t},\n"]
-
-    def getFuncNames(self)-> list[str]:
-        return [self.getFuncNamePatternByFunc(func) for func in self.functions]
-
-    def getFuncNamePatternByFunc(self, func:FuncData)->str:
-        return  f"\"{func["name"]}\",\n"
-
-    def getParamNamePattern(self)->list[str]:
-        pattern =  f"\"{self.params[self.params_index][0]}\": "
-        if self.params[self.params_index][1] == "string":
-            pattern += "\""
-        if self.params_index != 0:
-            pattern = " " + pattern
-        return [pattern]
-
-    def getStopNumber(self)-> list[str]:
-        stop = ","
-        if self.isLastParam():
-            stop = "}\n"
-        return [stop]
-
-    def getStopString(self)->list[str]:
-        stop = "\","
-        if self.isLastParam():
-            stop = "\"}\n"
-        return [stop]
 
     def isLastParam(self)->bool:
         return self.params_index == len(self.params) - 1 
@@ -117,33 +78,27 @@ class JsonMachine(BaseModel):
             MS.ITEM_NAME_VALUE: self.isNamePatternComplete,
             MS.ITEM_PARAMS_START:self.isPatternComplete, 
             MS.ITEM_PARAMS_KEY: self.isPatternComplete,
-            MS.ITEM_PARAMS_VALUE_NUMBER : self.isValuePatternComplete,
-            MS.ITEM_PARAMS_VALUE_STRING:self.isValuePatternComplete,
+            MS.ITEM_PARAMS_VALUE_NUMBER : self.isPatternComplete,
+            MS.ITEM_PARAMS_VALUE_STRING:self.isPatternComplete,
             MS.ITEM_PARAMS_END:self.isPatternComplete, 
         }
         return complete_func[self.state]() 
 
     def isPatternComplete(self)->bool:
-        pattern_func = {
-            MS.START: self.getPatternStart, 
-            MS.ITEM_PARAMS_START: self.getPatternParamStart,
-            MS.ITEM_PARAMS_KEY: self.getParamNamePattern,
-            MS.ITEM_PARAMS_END: self.getPatternParamsEnd,
-                }
-        return self.chunk == pattern_func[self.state]()[0]
-    
+        assert isinstance(self.state_machine, st.State)
+        return self.state_machine.complete(self.chunk)
+        
     def isNamePatternComplete(self) -> bool:
-        for  func in self.functions:
+        assert isinstance(self.state_machine, st.State)
+        complete = self.state_machine.complete(self.chunk)
+        if complete:
+            func = self.functions[self.state_machine.getIndex()]
             name = func["name"]
             assert isinstance(name, str)
-            if self.chunk == self.getFuncNamePatternByFunc(func):
-                self.selected_function = name
-                self.setParams(func["parameters"]) 
-                return True
-        return False
+            self.selected_function = name
+            self.setParams(func["parameters"]) 
+        return complete 
 
-    def isValuePatternComplete(self)-> bool:
-        return self.filter.complete(self.chunk)
 
     def setParams(self, parameters: str | dict[str, Any])->None:
         assert isinstance(parameters, dict)
@@ -164,7 +119,7 @@ class JsonMachine(BaseModel):
                 }
         next_states[self.state]()
         self.chunk = ""
-        self.filter = None
+        self.state_machine = None
       
     def afterKey(self):
         self.state = MS(self.params[self.params_index][1])

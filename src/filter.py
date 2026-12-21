@@ -67,7 +67,7 @@ class FilterString(Filter):
 
     def filter(self, chunk: str, logits: Logits)->Logits:
         self.stop_len = len(self.patterns[0])
-        print(f"FILTER STRING, stop:|{self.patterns[0]}|")
+        # print(f"STOP:|{self.patterns[0]}|{chunk}|")
         for index, token in enumerate(logits.vocab):
             extended_chunk = chunk + token
             if not self.checkString(extended_chunk):
@@ -80,11 +80,11 @@ class FilterString(Filter):
             return True
         if "\\\"" in chunk:
             return False
-        after_quote = len(chunk) - quote_pos - 1 
+        after_quote = len(chunk) - quote_pos 
         if  after_quote > self.stop_len:
             return False
         else:
-            for i, c in enumerate(chunk[quote_pos]):
+            for i, c in enumerate(chunk[quote_pos:]):
                 if self.patterns[0][i] != c:
                     return False
         return True
@@ -126,9 +126,6 @@ class FilterNumber(Filter):
         #     if not self.number_machine.isNumberPrefix(extended_chunk):
         #         logits.all_logits[index] = -math.inf
         # return self.logits
-
-  
-
 
     def complete(self, chunk):
         return self.number_machine.isNumber(chunk)

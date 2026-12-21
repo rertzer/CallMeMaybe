@@ -29,6 +29,14 @@ class JsonMachine(BaseModel):
     params_index: int = 0
     position:  PS = PS.MIDDLE 
     state_machine: st.State | None = None
+    states: dict[MS,  type[st.State]] = {MS.START:st.StateStart,
+            MS.ITEM_NAME_VALUE:st.StateNameValue,
+            MS.ITEM_PARAMS_START:st.StateParamsStart,
+            MS.ITEM_PARAMS_KEY:st.StateParamKey,
+            MS.ITEM_PARAMS_VALUE_NUMBER:st.StateParamValueNumber,
+             MS.ITEM_PARAMS_VALUE_STRING:st.StateParamValueString,
+             MS.ITEM_PARAMS_END:st.StateParamsEnd
+            }
 
     def initialize(self, prompt:str, position: PS ):
         self.selected_function = ""
@@ -45,22 +53,8 @@ class JsonMachine(BaseModel):
     def filterLogits(self, logits: Logits) -> Logits:
         if not self.state_machine:
             print("SET STATE", self.state)
-            if self.state == MS.START:
-                self.state_machine = st.StateStart()
-            elif self.state == MS.ITEM_NAME_VALUE:
-                self.state_machine = st.StateNameValue()
-            elif self.state == MS.ITEM_PARAMS_START:
-                self.state_machine = st.StateParamsStart()
-            elif self.state == MS.ITEM_PARAMS_KEY:
-                self.state_machine = st.StateParamKey()
-            elif self.state == MS.ITEM_PARAMS_VALUE_NUMBER:
-                self.state_machine = st.StateParamValueNumber()
-            elif self.state == MS.ITEM_PARAMS_VALUE_STRING:
-                self.state_machine = st.StateParamValueString()
-            elif self.state == MS.ITEM_PARAMS_END:
-                self.state_machine = st.StateParamsEnd()
-        assert isinstance(self.state_machine, st.State)
-        self.state_machine.initialize(machine=self)
+            self.state_machine = self.states[self.state]() 
+            self.state_machine.initialize(machine=self)
         return self.state_machine.filterLogits(self.chunk, logits)
 
 
@@ -69,36 +63,19 @@ class JsonMachine(BaseModel):
 
     def addToken(self, next_token:str) -> None:
         self.chunk += next_token
-        if self.patternComplete():
+        assert isinstance(self.state_machine, st.State)
+        if self.state_machine.complete(self.chunk):
+            if self.state == MS.ITEM_NAME_VALUE:
+                self.setSelectedFunction()        
             self.nextState()
 
-    def patternComplete(self)->bool:
-        complete_func = {
-            MS.START:self.isPatternComplete, 
-            MS.ITEM_NAME_VALUE: self.isNamePatternComplete,
-            MS.ITEM_PARAMS_START:self.isPatternComplete, 
-            MS.ITEM_PARAMS_KEY: self.isPatternComplete,
-            MS.ITEM_PARAMS_VALUE_NUMBER : self.isPatternComplete,
-            MS.ITEM_PARAMS_VALUE_STRING:self.isPatternComplete,
-            MS.ITEM_PARAMS_END:self.isPatternComplete, 
-        }
-        return complete_func[self.state]() 
-
-    def isPatternComplete(self)->bool:
+    def setSelectedFunction(self)->None:
         assert isinstance(self.state_machine, st.State)
-        return self.state_machine.complete(self.chunk)
-        
-    def isNamePatternComplete(self) -> bool:
-        assert isinstance(self.state_machine, st.State)
-        complete = self.state_machine.complete(self.chunk)
-        if complete:
-            func = self.functions[self.state_machine.getIndex()]
-            name = func["name"]
-            assert isinstance(name, str)
-            self.selected_function = name
-            self.setParams(func["parameters"]) 
-        return complete 
-
+        func = self.functions[self.state_machine.getIndex()]
+        name = func["name"]
+        assert isinstance(name, str)
+        self.selected_function = name
+        self.setParams(func["parameters"])
 
     def setParams(self, parameters: str | dict[str, Any])->None:
         assert isinstance(parameters, dict)

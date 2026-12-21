@@ -140,6 +140,7 @@ class StateParamValueString(State):
 
 class StateParamsEnd(State):
     def initialize(self, machine: JsonMachine)-> None:
+        print("INIT STATE PARAMS END")
         self.setPatterns(machine.position == PS.LAST)
         self.filter = ft.Filter(patterns=self.patterns)
 
@@ -150,7 +151,10 @@ class StateParamsEnd(State):
             self.patterns = ["\t},\n"]
 
     def complete(self, chunk:str)->bool:
-        return chunk == self.patterns[0]
+        finished = chunk == self.patterns[0]
+        if finished:
+            print(f"STATE PARAMS END |{chunk}|{self.patterns[0]}|")
+        return finished
 
     def getIndex(self)->int:
         return -1

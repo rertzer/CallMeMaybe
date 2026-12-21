@@ -67,6 +67,7 @@ class FilterString(Filter):
 
     def filter(self, chunk: str, logits: Logits)->Logits:
         self.stop_len = len(self.patterns[0])
+        print(f"FILTER STRING, stop:|{self.patterns[0]}|")
         for index, token in enumerate(logits.vocab):
             extended_chunk = chunk + token
             if not self.checkString(extended_chunk):
@@ -74,11 +75,17 @@ class FilterString(Filter):
         return logits
 
     def checkString(self, chunk:str) ->bool:
+        quote_pos = chunk.find("\"")
+        if quote_pos == -1:
+            return True
         if "\\\"" in chunk:
             return False
-        if len(chunk) >= self.stop_len and chunk[-self.stop_len] == "\"":
-            for i, c in enumerate(self.patterns[0]):
-                if chunk[-self.stop_len+i] != c:
+        after_quote = len(chunk) - quote_pos - 1 
+        if  after_quote > self.stop_len:
+            return False
+        else:
+            for i, c in enumerate(chunk[quote_pos]):
+                if self.patterns[0][i] != c:
                     return False
         return True
         

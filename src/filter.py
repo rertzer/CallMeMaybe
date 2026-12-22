@@ -35,7 +35,6 @@ def process_number_logit(item: tuple[str, int]):
 
 class Filter(BaseModel):
     patterns : list[str]
-    chunk: str = ""
     logits: Logits |None = None
 
     def filter(self, chunk: str, logits: Logits)->Logits:
@@ -43,18 +42,15 @@ class Filter(BaseModel):
 
     def filterString(self,  chunk:str, logits:Logits)->Logits:
         for index, token in enumerate(logits.vocab):
-            extended_chunk = chunk + token
-            valid = False
-            for pattern in self.patterns:
-                if self.isPrefix(extended_chunk, pattern):
-                    valid = True
-                    break
-            if not valid:
+            if not  self.isPrefix(chunk + token):
                 logits.all_logits[index] = -math.inf
         return logits
 
-    def isPrefix(self, chunk:str, pattern:str)->bool:
-            return chunk == pattern[:len(chunk)] and len(chunk) <= len(pattern)
+    def isPrefix(self, chunk:str)->bool:
+        for pattern in self.patterns:
+            if chunk == pattern[:len(chunk)] and len(chunk) <= len(pattern):
+                return True
+        return False
 
     def complete(self, chunk:str)->bool:
         for  pattern in self.patterns:
@@ -67,10 +63,8 @@ class FilterString(Filter):
 
     def filter(self, chunk: str, logits: Logits)->Logits:
         self.stop_len = len(self.patterns[0])
-        # print(f"STOP:|{self.patterns[0]}|{chunk}|")
         for index, token in enumerate(logits.vocab):
-            extended_chunk = chunk + token
-            if not self.checkString(extended_chunk):
+            if not self.checkString(chunk + token):
                     logits.all_logits[index] = -math.inf
         return logits
 
@@ -90,7 +84,7 @@ class FilterString(Filter):
         return True
         
 
-    def complete(self,chunk:str)-> bool:
+    def complete(self, chunk:str)-> bool:
         stop_len = len(self.patterns[0])
         return len(chunk)>= stop_len and chunk[-stop_len:] ==  self.patterns[0]
 
@@ -105,20 +99,18 @@ class FilterNumber(Filter):
         return data
 
     def filter(self, chunk: str, logits: Logits)->Logits:
-        self.chunk = chunk
-        self.logits = logits
         
         results = None
         with ProcessPoolExecutor(max_workers= 6,
                                  initializer=init_number_worker,
-                                 initargs=(self.number_machine,self.chunk)
+                                 initargs=(self.number_machine,chunk)
                                  ) as executor:
             results = executor.map(
-            process_number_logit,
-            zip(logits.vocab, logits.all_logits),
-            chunksize=1000)
-        self.logits.all_logits = list(results)
-        return self.logits 
+                process_number_logit,
+                zip(logits.vocab, logits.all_logits),
+                chunksize=1000)
+        logits.all_logits = list(results)
+        return logits 
 
 
         # for index, token in enumerate(logits.vocab):

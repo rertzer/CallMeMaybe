@@ -1,8 +1,5 @@
-from typing import Any
 from typing import TYPE_CHECKING
 from pydantic import BaseModel
-from enum import Enum
-from .getdata import FuncData, FunctionsData
 from .logits import Logits
 from . import filter as ft
 from .position import Position as PS
@@ -25,13 +22,11 @@ class State(ABC, BaseModel):
         assert isinstance(self.filter, ft.Filter)
         return self.filter.filter(chunk, logits) 
 
-    @abstractmethod
     def complete(self, chunk: str)-> bool:
-        pass
+        return chunk == self.patterns[0]
 
-    @abstractmethod
     def getIndex(self)->int:
-        pass
+       return -1 
 
 class StateStart(State):
 
@@ -45,13 +40,6 @@ class StateStart(State):
         if self.position == PS.FIRST:
             pattern = "[\n" + pattern
         self.patterns =  [pattern]
-
-    def complete(self, chunk: str)->bool:
-        return chunk == self.patterns[0]
-
-    def getIndex(self)->int:
-        return -1
-
 
 class StateNameValue(State):
     index: int = -1
@@ -76,12 +64,6 @@ class StateParamsStart(State):
         self.patterns = ["\t\t\"parameters\": {"]
         self.filter = ft.Filter(patterns=self.patterns)
 
-    def complete(self, chunk: str)->bool:
-        return chunk == self.patterns[0]
-
-    def getIndex(self)->int:
-        return -1
-
 class StateParamKey(State):
     index:int = -1
 
@@ -94,9 +76,6 @@ class StateParamKey(State):
             pattern = " " + pattern
         self.patterns = [pattern] 
         self.filter = ft.Filter(patterns=self.patterns)
-
-    def complete(self, chunk:str)->bool:
-        return chunk == self.patterns[0]
 
     def getIndex(self)->int:
         return self.index
@@ -116,9 +95,6 @@ class StateParamValueNumber(State):
         assert isinstance(self.filter, ft.Filter)
         return self.filter.complete(chunk)
 
-    def getIndex(self)->int:
-        return -1
-    
 
 class StateParamValueString(State):
     def initialize(self, machine: JsonMachine)->None:
@@ -135,12 +111,8 @@ class StateParamValueString(State):
         assert isinstance(self.filter, ft.Filter)
         return self.filter.complete(chunk)
 
-    def getIndex(self)->int:
-        return -1
-
 class StateParamsEnd(State):
     def initialize(self, machine: JsonMachine)-> None:
-        print("INIT STATE PARAMS END")
         self.setPatterns(machine.position == PS.LAST)
         self.filter = ft.Filter(patterns=self.patterns)
 
@@ -150,11 +122,3 @@ class StateParamsEnd(State):
         else:
             self.patterns = ["\t},\n"]
 
-    def complete(self, chunk:str)->bool:
-        finished = chunk == self.patterns[0]
-        if finished:
-            print(f"STATE PARAMS END |{chunk}|{self.patterns[0]}|")
-        return finished
-
-    def getIndex(self)->int:
-        return -1

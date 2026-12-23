@@ -23,6 +23,8 @@ class State(ABC, BaseModel):
         return self.filter.filter(chunk, logits) 
 
     def complete(self, chunk: str)-> bool:
+        if chunk == self.patterns[0]:
+                print(f"COMPLETE|{chunk}|{self.patterns[0]}|")
         return chunk == self.patterns[0]
 
     def getIndex(self)->int:

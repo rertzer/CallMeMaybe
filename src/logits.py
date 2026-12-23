@@ -1,15 +1,10 @@
-import math
 import random
+import numpy as np
 from pydantic import BaseModel, Field
+from numpydantic import NDArray
 from .getdata import get_data_json
 
-
-  
-
-def decode(token: str) -> str:
-   
-
-    unicode_to_byte = {
+unicode_to_byte = {
     'Ā': 0, 'ā': 1, 'Ă': 2, 'ă': 3, 'Ą': 4, 'ą': 5,
     'Ć': 6, 'ć': 7, 'Ĉ': 8, 'ĉ': 9, 'Ċ': 10, 'ċ': 11,
     'Č': 12, 'č': 13, 'Ď': 14, 'ď': 15, 'Đ': 16, 'đ': 17,
@@ -65,7 +60,9 @@ def decode(token: str) -> str:
     'ø': 248, 'ù': 249, 'ú': 250, 'û': 251, 'ü': 252,
     'ý': 253, 'þ': 254, 'ÿ': 255
     }
+  
 
+def decode(token: str) -> str:
     token = "".join([chr(unicode_to_byte[b]) for b in token])
     return token
 
@@ -79,75 +76,25 @@ def set_vocab()->list[str]:
     return tokens 
  
 class Logits(BaseModel):
-    all_logits: list[float] = []
+    all_logits: NDArray = Field(default_factory=lambda: np.array([])) 
     vocab: list[str] = Field(default_factory=set_vocab)
-    top_k: list[tuple[int, float]] = [] 
-    K: int = 6
-    TOKEN_INDEX : int = 0 
-    TOKEN_VALUE:  int = 1
+    TEMP: float = 1.0
 
     def setAllLogits(self, logits: list[float]) -> None:
-        self.all_logits = logits[:len(self.vocab)]
+        self.all_logits = np.array(logits[:len(self.vocab)])
 
     def selectNextToken(self) -> int:
         self.softmax()
         return self.pickNextToken()
 
-    def selectTopKToken(self) ->int:
-        top_k = self.getTopKLogits()
-        top_k = self.Ksoftmax(top_k)
-        return self.pickNextTopKToken(top_k)
-
-    def getTopKLogits(self)->list[tuple[int, float]]:
-        top_k: list[tuple[int, float]] = [(-1, -math.inf)] * self.K
-        min_index  = 0
-
-        for index, value in enumerate(self.all_logits):
-            if top_k[min_index][self.TOKEN_VALUE] < value:
-                top_k[min_index] = (index, value)
-                min_index = self.resetMinIndex(top_k)
-        return top_k
-
-    def resetMinIndex(self, top_k: list[tuple[int, float]]) -> int:
-        min_val = math.inf
-        min_index = -1
-        for index, item in enumerate(top_k):
-            if item[self.TOKEN_VALUE] < min_val:
-                min_val = item[self.TOKEN_VALUE] 
-                min_index = index
-        return min_index
-
     def softmax(self):
-        norm_factor = sum(self.soft_exp(x) for x in self.all_logits)
-        for index, value in enumerate(self.all_logits):
-            self.all_logits[index] = self.soft_exp(value)/ norm_factor
+        self.all_logits = np.exp(self.all_logits/self.TEMP)
+        self.all_logits = self.all_logits/self.all_logits.sum()
 
-    def soft_exp(self, logit) -> float:
-        TEMP = 0.5
-        return math.exp(logit / TEMP)
-
-    def Ksoftmax(self, logits: list[tuple[int, float]]) -> list[tuple[int, float]]:
-        norm_factor = sum([self.Ksoft_exp(x) for x in logits]) 
-        return [(x[0], self.Ksoft_exp(x)/norm_factor) for x in logits]
-
-    def Ksoft_exp(self, logit : tuple[int, float]) -> float:
-        TEMP = 1
-        return math.exp(logit[self.TOKEN_VALUE]/ TEMP)
-
-    def pickNextTopKToken(self, top_k: list[tuple[int, float]]) -> int:
-        happy_number = random.random()
-        cumul = 0
-
-        for item in top_k:
-            cumul += item[self.TOKEN_VALUE]
-            if cumul > happy_number:
-                return item[self.TOKEN_INDEX] 
-        return -1
 
     def pickNextToken(self) -> int:
         happy_number = random.random()
         cumul = 0
-
         for index, logit in enumerate(self.all_logits):
             cumul += logit 
             if cumul > happy_number:

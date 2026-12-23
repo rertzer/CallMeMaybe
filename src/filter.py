@@ -4,6 +4,7 @@ from pydantic import model_validator
 from concurrent.futures import ProcessPoolExecutor
 from .logits import Logits
 from .numbermachine import NumberMachine
+import numpy as np
 
 _worker_machine = None
 _stop = "" 
@@ -90,34 +91,36 @@ class FilterString(Filter):
 
 class FilterNumber(Filter):
     number_machine: NumberMachine
-
+    ALLOWED : frozenset[str] 
     @model_validator(mode="before")
     @classmethod
     def initializeMachine(cls, data):
-        if isinstance(data, dict) and "" not in data:
-            data["number_machine"] = NumberMachine(stop = data["patterns"][0])
+        if isinstance(data, dict):
+            if "number_machine" not in data:
+                data["number_machine"] = NumberMachine(stop = data["patterns"][0])
+            if "ALLOWED" not in data:
+                data["ALLOWED"] = set("-0123456789." + data["patterns"][0])
+
         return data
 
     def filter(self, chunk: str, logits: Logits)->Logits:
         
-        results = None
-        with ProcessPoolExecutor(max_workers= 6,
-                                 initializer=init_number_worker,
-                                 initargs=(self.number_machine,chunk)
-                                 ) as executor:
-            results = executor.map(
-                process_number_logit,
-                zip(logits.vocab, logits.all_logits),
-                chunksize=1000)
-        logits.all_logits = list(results)
-        return logits 
+        # results = None
+        # with ProcessPoolExecutor(max_workers= 6,
+        #                          initializer=init_number_worker,
+        #                          initargs=(self.number_machine,chunk)
+        #                          ) as executor:
+        #     results = executor.map(
+        #         process_number_logit,
+        #         zip(logits.vocab, logits.all_logits),
+        #         chunksize=1000)
+        # logits.all_logits = np.array(list(results))
+        # return logits 
 
-
-        # for index, token in enumerate(logits.vocab):
-        #     extended_chunk = chunk + token
-        #     if not self.number_machine.isNumberPrefix(extended_chunk):
-        #         logits.all_logits[index] = -math.inf
-        # return self.logits
+        for index, token in enumerate(logits.vocab):
+            if not set(token) <= self.ALLOWED or not self.number_machine.isNumberPrefix(chunk + token):
+                logits.all_logits[index] = -math.inf
+        return logits
 
     def complete(self, chunk):
         return self.number_machine.isNumber(chunk)

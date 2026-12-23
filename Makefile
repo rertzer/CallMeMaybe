@@ -37,4 +37,4 @@ lint-strict:
 	mypy  src/ --strict
 
 test:
-	uv add mypy	
+	uv add numpydantic	

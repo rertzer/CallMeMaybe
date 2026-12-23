@@ -5,6 +5,7 @@ from .getdata import  FunctionsData
 from .logits import Logits
 from . import state as st
 from .position import Position as PS
+from . import color as cl
 
 class MachineState(Enum):
     START = "OBJECT START"
@@ -40,7 +41,7 @@ class JsonMachine(BaseModel):
 
     def filterLogits(self, logits: Logits) -> Logits:
         if not self.state_machine:
-            print("SET STATE", self.state)
+            cl.printCyan(f"SET STATE {self.state}")
             self.state_machine = self.states[self.state]() 
             self.state_machine.initialize(machine=self)
         return self.state_machine.filterLogits(self.chunk, logits)

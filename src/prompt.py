@@ -1,12 +1,47 @@
 import json
 from .getdata import FunctionsData
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import model_validator
+from llm_sdk import Small_LLM_Model as SLM 
+import torch
 
-def build_prompt(functions: FunctionsData, user_prompt: str) ->str:
-    
-    system_prompt = f"""
-    FUNCTIONS:{json.dumps(functions, separators=(",", ":"))}
-    PROMPT:{user_prompt}"""
-    return  system_prompt 
+class Prompt(BaseModel):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+    llmd: SLM
+    functions: FunctionsData
+    sys_embeddings: list[int] = []
+    embeddings: list[int]=[]
+    answer_start :int = 0
+
+    @model_validator(mode="after")
+    def initialize(self):
+        system_prompt = f"""FUNCTIONS:{json.dumps(self.functions, separators=(",", ":"))}
+PROMPT:
+"""
+        tensor :torch.Tensor= self.llmd.encode(system_prompt)
+        prompt_embeddings = tensor.tolist()
+        self.sys_embeddings = prompt_embeddings[0]
+        self.answer_start = len(self.sys_embeddings)
+        return self
+
+
+    def setPrompt(self, prompt: str):
+        prompt = prompt.replace('"', '\\"')
+        tensor :torch.Tensor= self.llmd.encode(prompt)
+        self.embeddings= self.sys_embeddings + tensor.tolist()[0]
+
+    def append(self, token:int):
+        self.embeddings.append(token)
+
+    def getPrompt(self)->str:
+        return self.llmd.decode(self.embeddings)
+
+    def getAnswer(self)->str:
+        return self.llmd.decode(self.embeddings[self.answer_start:]) if len(self.embeddings) > self.answer_start else ""
+
+
+
 
 #
 # OUTPUT FORMAT EXAMPLES:

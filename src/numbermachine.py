@@ -1,7 +1,5 @@
 from pydantic import BaseModel
 from pydantic import model_validator
-from pydantic import ConfigDict
-from concurrent.futures import ProcessPoolExecutor
 from enum import Enum
 
 
@@ -23,6 +21,7 @@ class NumberMachine(BaseModel):
     stop_index: int = 0
     status : NumberStatus = NS.SIGN
     proceed_dict: dict = {}
+    digits: frozenset[str] = frozenset("0123456789")
 
     @model_validator(mode="after")
     def setProceed(self):
@@ -64,13 +63,13 @@ class NumberMachine(BaseModel):
     def proceedSign(self, item:str):
         if item == "-":
             self.status = NS.FIRST_INTEGER
-        elif item.isdigit():
+        elif self.isDigit(item):
             self.status = NS.INTEGER
         else:
             self.status = NS.ERROR
 
     def proceedFirstInteger(self, item:str):
-        if item.isdigit():
+        if self.isDigit(item):
             self.status = NS.INTEGER
         else:
             self.status = NS.ERROR
@@ -106,3 +105,6 @@ class NumberMachine(BaseModel):
                 self.stop_index += 1
         else:
             self.status = NS.ERROR
+
+    def isDigit(self, item:str)->bool:
+        return set(item) <= self.digits

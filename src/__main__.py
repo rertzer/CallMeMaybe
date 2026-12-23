@@ -6,7 +6,6 @@ from .arguments import parse_arguments
 from .harness import Harness
 from .position import getPosition
 import time
-import os
 start = time.perf_counter()
 files: argparse.Namespace = parse_arguments()
 
@@ -14,8 +13,6 @@ files: argparse.Namespace = parse_arguments()
 print("Functions definition:", files.functions_definition)
 print("Input file:", files.input)
 print("Output file:", files.output)
-
-print("OS count:", os.process_cpu_count())
 
 output = ""
 
@@ -30,7 +27,7 @@ try:
     for index in range(len(inputs)):
     
         harness.run(index, position=getPosition(index, len(inputs)) )
-        output += harness.getAnswer()
+        output += harness.prompt.getAnswer()
 
     gd.save_data(files.output, output)   
     # print(f"OUTPUT |{output}|")

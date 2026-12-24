@@ -6,6 +6,7 @@ from .arguments import parse_arguments
 from .harness import Harness
 from .position import getPosition
 import time
+
 start = time.perf_counter()
 files: argparse.Namespace = parse_arguments()
 
@@ -22,15 +23,13 @@ try:
     functions = gd.get_functions(files.functions_definition)
 
     harness = Harness(inputs=inputs, functions=functions)
-    strings = (2,3,4,5,8,9,10)
-    numbers = (0,1,6,7)
+    strings = (2, 3, 4, 5, 8, 9, 10)
+    numbers = (0, 1, 6, 7)
     for index in range(len(inputs)):
-    
-        harness.run(index, position=getPosition(index, len(inputs)) )
+        harness.run(index, position=getPosition(index, len(inputs)))
         output += harness.prompt.getAnswer()
 
-    gd.save_data(files.output, output)   
-    # print(f"OUTPUT |{output}|")
+    gd.save_data(files.output, output)
 except (
     FileNotFoundError,
     PermissionError,

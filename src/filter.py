@@ -1,126 +1,89 @@
 import math
+from typing import Any
 from pydantic import BaseModel
 from pydantic import model_validator
-from concurrent.futures import ProcessPoolExecutor
 from .logits import Logits
 from .numbermachine import NumberMachine
-import numpy as np
-
-_worker_machine = None
-_stop = "" 
-_stop_len = 0
-_chunk = ""
-
-def init_number_worker(machine, chunk):
-    global _worker_machine
-    global _chunk
-    _worker_machine = machine
-    _chunk = chunk
-
-def init_string_worker(chunk, stop):
-    global _chunk
-    global _stop
-    global _stop_len
- 
-    _chunk = chunk
-    _stop = stop
-    _stop_len = len(stop)
-
-def process_number_logit(item: tuple[str, int]):
-    token, value = item
-    extended_chunk = _chunk + token
-    if not _worker_machine.isNumberPrefix(extended_chunk):
-        value = -math.inf 
-    return value
 
 
 class Filter(BaseModel):
-    patterns : list[str]
-    logits: Logits |None = None
+    patterns: list[str]
+    logits: Logits | None = None
 
-    def filter(self, chunk: str, logits: Logits)->Logits:
-        return self.filterString(chunk, logits) 
+    def filter(self, chunk: str, logits: Logits) -> Logits:
+        return self.filterString(chunk, logits)
 
-    def filterString(self,  chunk:str, logits:Logits)->Logits:
+    def filterString(self, chunk: str, logits: Logits) -> Logits:
         for index, token in enumerate(logits.vocab):
-            if not  self.isPrefix(chunk + token):
+            if not self.isPrefix(chunk + token):
                 logits.all_logits[index] = -math.inf
         return logits
 
-    def isPrefix(self, chunk:str)->bool:
+    def isPrefix(self, chunk: str) -> bool:
         for pattern in self.patterns:
-            if chunk == pattern[:len(chunk)] and len(chunk) <= len(pattern):
+            if chunk == pattern[: len(chunk)] and len(chunk) <= len(pattern):
                 return True
         return False
 
-    def complete(self, chunk:str)->bool:
-        for  pattern in self.patterns:
+    def complete(self, chunk: str) -> bool:
+        for pattern in self.patterns:
             if chunk == pattern:
                 return True
         return False
 
-class FilterString(Filter):
-    stop_len :int = 0
 
-    def filter(self, chunk: str, logits: Logits)->Logits:
+class FilterString(Filter):
+    stop_len: int = 0
+
+    def filter(self, chunk: str, logits: Logits) -> Logits:
         self.stop_len = len(self.patterns[0])
         for index, token in enumerate(logits.vocab):
             if not self.checkString(chunk + token):
-                    logits.all_logits[index] = -math.inf
+                logits.all_logits[index] = -math.inf
         return logits
 
-    def checkString(self, chunk:str) ->bool:
-        quote_pos = chunk.find("\"")
+    def checkString(self, chunk: str) -> bool:
+        quote_pos = chunk.find('"')
         if quote_pos == -1:
             return True
-        if "\\\"" in chunk:
+        if '\\"' in chunk:
             return False
-        after_quote = len(chunk) - quote_pos 
-        if  after_quote > self.stop_len:
+        after_quote = len(chunk) - quote_pos
+        if after_quote > self.stop_len:
             return False
         else:
             for i, c in enumerate(chunk[quote_pos:]):
                 if self.patterns[0][i] != c:
                     return False
         return True
-        
 
-    def complete(self, chunk:str)-> bool:
+    def complete(self, chunk: str) -> bool:
         stop_len = len(self.patterns[0])
-        return len(chunk)>= stop_len and chunk[-stop_len:] ==  self.patterns[0]
+        return len(chunk) >= stop_len and chunk[-stop_len:] == self.patterns[0]
+
 
 class FilterNumber(Filter):
     number_machine: NumberMachine
-    ALLOWED : frozenset[str] 
+    ALLOWED: frozenset[str]
+
     @model_validator(mode="before")
     @classmethod
-    def initializeMachine(cls, data):
-        if isinstance(data, dict):
-            if "number_machine" not in data:
-                data["number_machine"] = NumberMachine(stop = data["patterns"][0])
-            if "ALLOWED" not in data:
-                data["ALLOWED"] = set("-0123456789." + data["patterns"][0])
+    def initializeMachine(cls, data: dict[str, Any]) -> dict[str, Any]:
+        if "number_machine" not in data:
+            data["number_machine"] = NumberMachine(stop=data["patterns"][0])
+        if "ALLOWED" not in data:
+            data["ALLOWED"] = set("-0123456789." + data["patterns"][0])
 
         return data
 
-    def filter(self, chunk: str, logits: Logits)->Logits:
-        
-        # results = None
-        # with ProcessPoolExecutor(max_workers= 6,
-        #                          initializer=init_number_worker,
-        #                          initargs=(self.number_machine,chunk)
-        #                          ) as executor:
-        #     results = executor.map(
-        #         process_number_logit,
-        #         zip(logits.vocab, logits.all_logits),
-        #         chunksize=1000)
-        # logits.all_logits = np.array(list(results))
-        # return logits 
+    def filter(self, chunk: str, logits: Logits) -> Logits:
 
         for index, token in enumerate(logits.vocab):
-            if not set(token) <= self.ALLOWED or not self.number_machine.isNumberPrefix(chunk + token):
+            if not set(token) <= self.ALLOWED or not self.number_machine.isNumberPrefix(
+                chunk + token
+            ):
                 logits.all_logits[index] = -math.inf
         return logits
 
-    def complete(self, chunk):
+    def complete(self, chunk: str) -> bool:
         return self.number_machine.isNumber(chunk)

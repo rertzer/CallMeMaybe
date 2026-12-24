@@ -74,8 +74,6 @@ class StateParamKey(State):
         pattern =  f"\"{machine.params[self.index][0]}\": "
         if machine.params[self.index][1] == "string":
             pattern += "\""
-        if self.index != 0:
-            pattern = " " + pattern
         self.patterns = [pattern] 
         self.filter = ft.Filter(patterns=self.patterns)
 
@@ -88,7 +86,7 @@ class StateParamValueNumber(State):
         self.filter = ft.FilterNumber(patterns=stops)
 
     def getStop(self, last: bool)-> list[str]:
-        stop = ","
+        stop = ", "
         if last:
             stop = "}\n"
         return [stop]
@@ -104,7 +102,7 @@ class StateParamValueString(State):
         self.filter = ft.FilterString(patterns=stops)
 
     def getStop(self, last: bool)-> list[str]:
-        stop = "\","
+        stop = "\", "
         if last:
             stop = "\"}\n"
         return [stop]
@@ -120,7 +118,7 @@ class StateParamValueBoolean(State):
         self.filter = ft.Filter(patterns=self.patterns)
 
     def getStop(self, last: bool)-> str:
-        stop = ","
+        stop = ", "
         if last:
             stop = "}\n"
         return stop

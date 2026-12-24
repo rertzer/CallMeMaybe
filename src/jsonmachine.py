@@ -46,7 +46,7 @@ class JsonMachine(BaseModel):
             self.state_machine.initialize(machine=self)
         return self.state_machine.filterLogits(self.chunk, logits)
 
-    def initialize(self, prompt:str, position: PS ):
+    def initialize(self, position: PS,  prompt:str = ""):
         self.selected_function = ""
         self.current_param = ("","")
         self.state: MachineState = MS.START

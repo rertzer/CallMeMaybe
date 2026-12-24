@@ -10,32 +10,33 @@ class Prompt(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     llmd: SLM
     functions: FunctionsData
+    system_prompt:str = ""
+    prompt: str = ""
     sys_embeddings: list[int] = []
     embeddings: list[int]=[]
     answer_start :int = 0
 
     @model_validator(mode="after")
     def initialize(self):
-        system_prompt = f"""FUNCTIONS:{json.dumps(self.functions, separators=(",", ":"))}
+        self.system_prompt = f"""FUNCTIONS:{json.dumps(self.functions, separators=(",", ":"))}
 PROMPT:
 """
-        tensor :torch.Tensor= self.llmd.encode(system_prompt)
+        tensor :torch.Tensor= self.llmd.encode(self.system_prompt)
         prompt_embeddings = tensor.tolist()
         self.sys_embeddings = prompt_embeddings[0]
-        self.answer_start = len(self.sys_embeddings)
         return self
 
-
     def setPrompt(self, prompt: str):
-        prompt = prompt.replace('"', '\\"')
+        self.prompt = prompt.replace('"', '\\"')
         tensor :torch.Tensor= self.llmd.encode(prompt)
         self.embeddings= self.sys_embeddings + tensor.tolist()[0]
+        self.answer_start = len(self.embeddings)
 
     def append(self, token:int):
         self.embeddings.append(token)
 
     def getPrompt(self)->str:
-        return self.llmd.decode(self.embeddings)
+        return self.prompt
 
     def getAnswer(self)->str:
         return self.llmd.decode(self.embeddings[self.answer_start:]) if len(self.embeddings) > self.answer_start else ""

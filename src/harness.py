@@ -48,8 +48,7 @@ class Harness(BaseModel):
 
     def answerPrompt(self, prompt: str):
         self.prompt.setPrompt(prompt)
-        self.machine.initialize(self.prompt.getAnswer(), self.position)
-        # print(f"Prompt: {self.prompt}")
+        self.machine.initialize(position = self.position, prompt=self.prompt.getPrompt())
         count = 0
         while not self.machine.finished() and count < 102:
             token = self.getNextToken()

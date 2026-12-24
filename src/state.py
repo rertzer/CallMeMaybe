@@ -113,6 +113,24 @@ class StateParamValueString(State):
         assert isinstance(self.filter, ft.Filter)
         return self.filter.complete(chunk)
 
+class StateParamValueBoolean(State):
+    def initialize(self, machine: JsonMachine)->None:
+        stop = self.getStop(machine.isLastParam())
+        self.patterns = ["true"+stop, "false"+stop]
+        self.filter = ft.Filter(patterns=self.patterns)
+
+    def getStop(self, last: bool)-> str:
+        stop = ","
+        if last:
+            stop = "}\n"
+        return stop
+    
+    def complete(self, chunk: str)->bool:
+        for  pattern in self.patterns:
+            if chunk == pattern:
+                return True
+        return False
+
 class StateParamsEnd(State):
     def initialize(self, machine: JsonMachine)-> None:
         self.setPatterns(machine.position == PS.LAST)

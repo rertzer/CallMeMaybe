@@ -9,12 +9,13 @@ from . import color as cl
 
 class MachineState(Enum):
     START = "OBJECT START"
-    ITEM_NAME_VALUE = "ITEM NAME VALUE"
-    ITEM_PARAMS_START = "ITEM PARAMS START"
-    ITEM_PARAMS_KEY = "ITEM PARAMS KEY"
-    ITEM_PARAMS_VALUE_NUMBER = "number"
-    ITEM_PARAMS_VALUE_STRING = "string"
-    ITEM_PARAMS_END = "ITEM PARAMS END NUMBER"
+    NAME_VALUE = "ITEM NAME VALUE"
+    PARAMS_START = "ITEM PARAMS START"
+    PARAMS_KEY = "ITEM PARAMS KEY"
+    PARAMS_VALUE_NUMBER = "number"
+    PARAMS_VALUE_STRING = "string"
+    PARAMS_VALUE_BOOLEAN = "boolean"
+    PARAMS_END = "ITEM PARAMS END NUMBER"
     OBJECT_END = "OBJECT END"
 
 MS = MachineState
@@ -31,12 +32,13 @@ class JsonMachine(BaseModel):
     position:  PS = PS.MIDDLE 
     state_machine: st.State | None = None
     states: dict[MS,  type[st.State]] = {MS.START:st.StateStart,
-            MS.ITEM_NAME_VALUE:st.StateNameValue,
-            MS.ITEM_PARAMS_START:st.StateParamsStart,
-            MS.ITEM_PARAMS_KEY:st.StateParamKey,
-            MS.ITEM_PARAMS_VALUE_NUMBER:st.StateParamValueNumber,
-             MS.ITEM_PARAMS_VALUE_STRING:st.StateParamValueString,
-             MS.ITEM_PARAMS_END:st.StateParamsEnd
+            MS.NAME_VALUE:st.StateNameValue,
+            MS.PARAMS_START:st.StateParamsStart,
+            MS.PARAMS_KEY:st.StateParamKey,
+            MS.PARAMS_VALUE_NUMBER:st.StateParamValueNumber,
+             MS.PARAMS_VALUE_STRING:st.StateParamValueString,
+             MS.PARAMS_VALUE_BOOLEAN:st.StateParamValueBoolean,
+             MS.PARAMS_END:st.StateParamsEnd
             }
 
     def filterLogits(self, logits: Logits) -> Logits:
@@ -69,18 +71,18 @@ class JsonMachine(BaseModel):
     def nextState(self)->None:
         match self.state:
             case MS.START:
-                self.state =  MS.ITEM_NAME_VALUE
-            case MS.ITEM_NAME_VALUE:
+                self.state =  MS.NAME_VALUE
+            case MS.NAME_VALUE:
                 self.setSelectedFunction()        
-                self.state = MS.ITEM_PARAMS_START
-            case MS.ITEM_PARAMS_START:
-                self.state = MS.ITEM_PARAMS_KEY
-            case MS.ITEM_PARAMS_KEY:
+                self.state = MS.PARAMS_START
+            case MS.PARAMS_START:
+                self.state = MS.PARAMS_KEY
+            case MS.PARAMS_KEY:
                 self.state = MS(self.params[self.params_index][1]) 
-            case MS.ITEM_PARAMS_VALUE_STRING | MS.ITEM_PARAMS_VALUE_NUMBER:
+            case MS.PARAMS_VALUE_STRING | MS.PARAMS_VALUE_NUMBER | MS.PARAMS_VALUE_BOOLEAN:
                 self.params_index += 1
-                self.state = MS.ITEM_PARAMS_KEY if self.params_index < len(self.params) else MS.ITEM_PARAMS_END
-            case MS.ITEM_PARAMS_END:
+                self.state = MS.PARAMS_KEY if self.params_index < len(self.params) else MS.PARAMS_END
+            case MS.PARAMS_END:
                 self.state = MS.OBJECT_END
 
         self.chunk = ""

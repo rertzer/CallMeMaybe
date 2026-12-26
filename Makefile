@@ -1,4 +1,4 @@
-INSTALL_DIR = /home/louis/goinfre
+INSTALL_DIR = /goinfre/$(USER)
 INSTALL_DIR_UV = $(INSTALL_DIR)/uv
 
 

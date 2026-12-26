@@ -35,6 +35,3 @@ lint:
 lint-strict:
 	flake8 src/ 
 	mypy  src/ --strict
-
-test:
-	uv add numpydantic	

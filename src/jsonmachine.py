@@ -10,14 +10,14 @@ from . import color as cl
 
 class MachineState(Enum):
     START = "OBJECT START"
-    NAME_VALUE = "ITEM NAME VALUE"
-    PARAMS_START = "ITEM PARAMS START"
-    PARAMS_KEY = "ITEM PARAMS KEY"
-    PARAMS_VALUE_NUMBER = "number"
-    PARAMS_VALUE_STRING = "string"
-    PARAMS_VALUE_BOOLEAN = "boolean"
-    PARAMS_END = "ITEM PARAMS END NUMBER"
-    OBJECT_END = "OBJECT END"
+    NAME = "ITEM NAME VALUE"
+    PARAMS_START = "ITEM PARAM START"
+    PARAM_KEY = "ITEM PARAM KEY"
+    PARAM_NUMBER = "number"
+    PARAM_STRING = "string"
+    PARAM_BOOLEAN = "boolean"
+    PARAMS_END = "ITEM PARAM END NUMBER"
+    END = "OBJECT END"
 
 
 MS = MachineState
@@ -36,12 +36,12 @@ class JsonMachine(BaseModel):
     state_machine: st.State | None = None
     states: dict[MS, type[st.State]] = {
         MS.START: st.StateStart,
-        MS.NAME_VALUE: st.StateNameValue,
+        MS.NAME: st.StateNameValue,
         MS.PARAMS_START: st.StateParamsStart,
-        MS.PARAMS_KEY: st.StateParamKey,
-        MS.PARAMS_VALUE_NUMBER: st.StateParamValueNumber,
-        MS.PARAMS_VALUE_STRING: st.StateParamValueString,
-        MS.PARAMS_VALUE_BOOLEAN: st.StateParamValueBoolean,
+        MS.PARAM_KEY: st.StateParamKey,
+        MS.PARAM_NUMBER: st.StateParamValueNumber,
+        MS.PARAM_STRING: st.StateParamValueString,
+        MS.PARAM_BOOLEAN: st.StateParamValueBoolean,
         MS.PARAMS_END: st.StateParamsEnd,
     }
 
@@ -75,28 +75,28 @@ class JsonMachine(BaseModel):
     def nextState(self) -> None:
         match self.state:
             case MS.START:
-                self.state = MS.NAME_VALUE
-            case MS.NAME_VALUE:
+                self.state = MS.NAME
+            case MS.NAME:
                 self.setSelectedFunction()
                 self.state = MS.PARAMS_START
             case MS.PARAMS_START:
-                self.state = MS.PARAMS_KEY
-            case MS.PARAMS_KEY:
+                self.state = MS.PARAM_KEY
+            case MS.PARAM_KEY:
                 self.state = MS(self.params[self.params_index][1])
             case (
-                MS.PARAMS_VALUE_STRING
-                | MS.PARAMS_VALUE_NUMBER
-                | MS.PARAMS_VALUE_BOOLEAN
+                MS.PARAM_STRING
+                | MS.PARAM_NUMBER
+                | MS.PARAM_BOOLEAN
             ):
                 self.params_index += 1
                 self.state = (
-                    MS.PARAMS_KEY
+                    MS.PARAM_KEY
                     if self.params_index < len(self.params)
                     else MS.PARAMS_END
                 )
             case MS.PARAMS_END:
-                self.state = MS.OBJECT_END
-            case MS.OBJECT_END:
+                self.state = MS.END
+            case MS.END:
                 pass
 
         self.chunk = ""
@@ -117,4 +117,4 @@ class JsonMachine(BaseModel):
             self.params.append((k, v["type"]))
 
     def finished(self) -> bool:
-        return self.state == MS.OBJECT_END
+        return self.state == MS.END

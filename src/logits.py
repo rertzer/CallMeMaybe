@@ -2,7 +2,7 @@ import random
 import numpy as np
 from pydantic import BaseModel, Field
 from numpydantic import NDArray
-from .getdata import get_data_json
+from .getdata import get_vocab_json
 
 unicode_to_byte = {
     "Ā": 0,
@@ -270,7 +270,7 @@ def decode(token: str) -> str:
 
 
 def set_vocab() -> list[str]:
-    vocab = get_data_json("vocab.json")
+    vocab = get_vocab_json("vocab.json")
     tokens = ["" for _ in range(len(vocab))]
     for token, index in vocab.items():
         token = decode(token)

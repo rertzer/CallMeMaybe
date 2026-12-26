@@ -16,18 +16,33 @@ def is_list_of_dicts(data: object) -> TypeGuard[list[dict[str, Any]]]:
     for item in items:
         if not isinstance(item, dict):
             return False
-
     return True
 
+def is_vocab_dict(data: object) -> TypeGuard[dict[str, int]]:
+    if not isinstance(data, dict):
+        return False
+    items = cast(dict[object, object], data)
+
+    for k,v in items.items():
+        if not isinstance(k, str) or not isinstance(v, int):
+            return False
+    return True
 
 def get_data_json(file_name: str) -> list[dict[str, Any]]:
     with open(file_name, "r") as f:
         data = json.load(f)
         if not is_list_of_dicts(data):
-            raise ValueError("Invalid input file format")
+            raise ValueError("Invalid json file format")
 
     return data
 
+def get_vocab_json(file_name:str) -> dict[str, int]:
+    with open(file_name, "r") as f:
+        data = json.load(f)
+        if not is_vocab_dict(data):
+            raise ValueError("Invalid vocab json file format")
+
+    return data
 
 def get_inputs(filename: str) -> InputData:
     data = get_data_json(filename)
@@ -57,7 +72,7 @@ def validateFunctionItem(item: dict[str, Any]) -> bool:
 def get_functions(filename: str) -> FunctionsData:
     data = get_data_json(filename)
     if not is_list_of_dicts(data):
-        raise ValueError("Invalid input file format")
+        raise ValueError("Invalid functions file format")
 
     if not all(validateFunctionItem(item) for item in data):
         raise ValueError("Invalid functions definition file format")

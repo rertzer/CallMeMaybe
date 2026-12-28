@@ -9,6 +9,7 @@ type FuncData = dict[str, str | dict[str, Any]]
 type FunctionsData = list[Function]
 
 
+
 def is_list_of_dicts(data: object) -> TypeGuard[list[dict[str, Any]]]:
     if not isinstance(data, list):
         return False
@@ -19,15 +20,17 @@ def is_list_of_dicts(data: object) -> TypeGuard[list[dict[str, Any]]]:
             return False
     return True
 
+
 def is_vocab_dict(data: object) -> TypeGuard[dict[str, int]]:
     if not isinstance(data, dict):
         return False
     items = cast(dict[object, object], data)
 
-    for k,v in items.items():
+    for k, v in items.items():
         if not isinstance(k, str) or not isinstance(v, int):
             return False
     return True
+
 
 def get_data_json(file_name: str) -> list[dict[str, Any]]:
     with open(file_name, "r") as f:
@@ -37,13 +40,15 @@ def get_data_json(file_name: str) -> list[dict[str, Any]]:
 
     return data
 
-def get_vocab_json(file_name:str) -> dict[str, int]:
+
+def get_vocab_json(file_name: str) -> dict[str, int]:
     with open(file_name, "r") as f:
         data = json.load(f)
         if not is_vocab_dict(data):
             raise ValueError("Invalid vocab json file format")
 
     return data
+
 
 def get_inputs(filename: str) -> InputData:
     data = get_data_json(filename)
@@ -65,8 +70,18 @@ def validate_function_item(item: dict[str, Any]) -> bool:
         and isinstance(item["returns"], dict)
     )
     if valid:
+        parameters = cast(dict[str, Any], item["parameters"])
+        for param in parameters.values():
+            valid = set(param.keys()) == {"type"} and isinstance(
+                param["type"], str
+            )
+            if not valid:
+                break
+    if valid:
         returns = cast(dict[str, Any], item["returns"])
-        valid = set(returns.keys()) == {"type"} and isinstance(returns["type"], str)
+        valid = set(returns.keys()) == {"type"} and isinstance(
+            returns["type"], str
+        )
     return valid
 
 

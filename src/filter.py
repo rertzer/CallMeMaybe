@@ -80,6 +80,7 @@ class FilterNumber(Filter):
 
         for index, token in enumerate(logits.vocab):
             if not set(token) <= self.ALLOWED or not self.number_machine.is_number_prefix(
+
                 chunk + token
             ):
                 logits.all_logits[index] = -math.inf

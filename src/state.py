@@ -149,3 +149,4 @@ class StateParamsEnd(State):
         if machine.selected_function and len(machine.selected_function.parameters) == 0:
             pattern = "}\n" + pattern 
         self.patterns = [pattern] 
+

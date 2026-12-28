@@ -101,6 +101,7 @@ class JsonMachine(BaseModel):
                         else MS.PARAM_KEY
                     )
                     self.selected_function.next_param()
+
             case MS.PARAMS_END:
                 self.state = MS.END
             case MS.END:

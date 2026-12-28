@@ -11,15 +11,15 @@ class Filter(BaseModel):
     logits: Logits | None = None
 
     def filter(self, chunk: str, logits: Logits) -> Logits:
-        return self.filterString(chunk, logits)
+        return self.filter_string(chunk, logits)
 
-    def filterString(self, chunk: str, logits: Logits) -> Logits:
+    def filter_string(self, chunk: str, logits: Logits) -> Logits:
         for index, token in enumerate(logits.vocab):
-            if not self.isPrefix(chunk + token):
+            if not self.is_prefix(chunk + token):
                 logits.all_logits[index] = -math.inf
         return logits
 
-    def isPrefix(self, chunk: str) -> bool:
+    def is_prefix(self, chunk: str) -> bool:
         for pattern in self.patterns:
             if chunk == pattern[: len(chunk)] and len(chunk) <= len(pattern):
                 return True
@@ -38,11 +38,11 @@ class FilterString(Filter):
     def filter(self, chunk: str, logits: Logits) -> Logits:
         self.stop_len = len(self.patterns[0])
         for index, token in enumerate(logits.vocab):
-            if not self.checkString(chunk + token):
+            if not self.check_string(chunk + token):
                 logits.all_logits[index] = -math.inf
         return logits
 
-    def checkString(self, chunk: str) -> bool:
+    def check_string(self, chunk: str) -> bool:
         quote_pos = chunk.find('"')
         if quote_pos == -1:
             return True
@@ -68,7 +68,7 @@ class FilterNumber(Filter):
 
     @model_validator(mode="before")
     @classmethod
-    def initializeMachine(cls, data: dict[str, Any]) -> dict[str, Any]:
+    def initialize_machine(cls, data: dict[str, Any]) -> dict[str, Any]:
         if "number_machine" not in data:
             data["number_machine"] = NumberMachine(stop=data["patterns"][0])
         if "ALLOWED" not in data:
@@ -79,11 +79,11 @@ class FilterNumber(Filter):
     def filter(self, chunk: str, logits: Logits) -> Logits:
 
         for index, token in enumerate(logits.vocab):
-            if not set(token) <= self.ALLOWED or not self.number_machine.isNumberPrefix(
+            if not set(token) <= self.ALLOWED or not self.number_machine.is_number_prefix(
                 chunk + token
             ):
                 logits.all_logits[index] = -math.inf
         return logits
 
     def complete(self, chunk: str) -> bool:
-        return self.number_machine.isNumber(chunk)
+        return self.number_machine.is_number(chunk)

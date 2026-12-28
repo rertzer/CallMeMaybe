@@ -2,10 +2,11 @@ import json
 from typing import Any
 from typing import TypeGuard
 from typing import cast
+from .function import Function
 
 type InputData = list[dict[str, str]]
 type FuncData = dict[str, str | dict[str, Any]]
-type FunctionsData = list[FuncData]
+type FunctionsData = list[Function]
 
 
 def is_list_of_dicts(data: object) -> TypeGuard[list[dict[str, Any]]]:
@@ -54,7 +55,7 @@ def get_inputs(filename: str) -> InputData:
     return data
 
 
-def validateFunctionItem(item: dict[str, Any]) -> bool:
+def validate_function_item(item: dict[str, Any]) -> bool:
 
     valid = (
         set(item.keys()) == {"name", "description", "parameters", "returns"}
@@ -71,12 +72,22 @@ def validateFunctionItem(item: dict[str, Any]) -> bool:
 
 def get_functions(filename: str) -> FunctionsData:
     data = get_data_json(filename)
+    functions :list[Function] = []
     if not is_list_of_dicts(data):
         raise ValueError("Invalid functions file format")
 
-    if not all(validateFunctionItem(item) for item in data):
+    if not all(validate_function_item(item) for item in data):
         raise ValueError("Invalid functions definition file format")
-    return data
+    for item in data:
+        func = Function()
+        func.name = item["name"]
+        func.description = item["description"]
+        for k, v in item["parameters"].items():
+            assert isinstance(v, dict)
+            func.parameters.append((k, v["type"]))
+        func.returns = item["returns"]["type"]
+        functions.append(func)
+    return functions 
 
 
 def save_data(filename: str, data: str) -> None:

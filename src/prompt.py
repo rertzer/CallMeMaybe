@@ -19,7 +19,7 @@ class Prompt(BaseModel):
 
     @model_validator(mode="after")
     def initialize(self):
-        self.system_prompt = f"""FUNCTIONS:{json.dumps(self.functions, separators=(",", ":"))}
+        self.system_prompt = f"""FUNCTIONS:{json.dumps([func.model_dump() for func in self.functions], separators=(",", ":"))}
 PROMPT:
 """
         tensor: torch.Tensor = self.llmd.encode(self.system_prompt)
@@ -27,7 +27,7 @@ PROMPT:
         self.sys_embeddings = prompt_embeddings[0]
         return self
 
-    def setPrompt(self, prompt: str):
+    def set_prompt(self, prompt: str):
         self.prompt = prompt.replace('"', '\\"')
         tensor: torch.Tensor = self.llmd.encode(prompt)
         self.embeddings = self.sys_embeddings + tensor.tolist()[0]
@@ -36,10 +36,10 @@ PROMPT:
     def append(self, token: int):
         self.embeddings.append(token)
 
-    def getPrompt(self) -> str:
+    def get_prompt(self) -> str:
         return self.prompt
 
-    def getAnswer(self) -> str:
+    def get_answer(self) -> str:
         return (
             self.llmd.decode(self.embeddings[self.answer_start :])
             if len(self.embeddings) > self.answer_start

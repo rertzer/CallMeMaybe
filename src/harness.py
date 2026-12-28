@@ -11,6 +11,7 @@ from .getdata import FunctionsData
 from .prompt import Prompt
 from .jsonmachine import JsonMachine
 from .position import Position as PS
+from .function import Function
 
 
 class Harness(BaseModel):
@@ -18,6 +19,7 @@ class Harness(BaseModel):
     machine: JsonMachine
     inputs: InputData
     functions: FunctionsData
+    func_obj: list[Function] = []
     llm: SLM = Field(default_factory=SLM)
     prompt: Prompt
     answer_start: int = 0
@@ -28,7 +30,7 @@ class Harness(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def initializeMachine(cls, data: dict[str, Any]) -> dict[str, Any]:
+    def initialize_machine(cls, data: dict[str, Any]) -> dict[str, Any]:
         data = data.copy()
 
         functions = data["functions"]
@@ -41,28 +43,28 @@ class Harness(BaseModel):
     def run(self, index: int = 0, position: PS = PS.MIDDLE):
         self.position = position
         prompt = self.inputs[index]["prompt"]
-        self.answerPrompt(prompt)
+        self.answer_prompt(prompt)
 
-    def answerPrompt(self, prompt: str):
-        self.prompt.setPrompt(prompt)
-        self.machine.initialize(position=self.position, prompt=self.prompt.getPrompt())
+    def answer_prompt(self, prompt: str):
+        self.prompt.set_prompt(prompt)
+        self.machine.initialize(position=self.position, prompt=self.prompt.get_prompt())
         count = 0
         while not self.machine.finished() and count < 102:
-            token = self.getNextToken()
+            token = self.get_next_token()
             print(f"{count}, Token id:{token}", end="\t")
             print(f"|{self.llm.decode([token])}|")
             count += 1
-        print(f"ANSWER: |{self.prompt.getAnswer()}|")
+        print(f"ANSWER: |{self.prompt.get_answer()}|")
 
-    def getNextToken(self) -> int:
+    def get_next_token(self) -> int:
         before_llm = time.perf_counter()
         raw_logits = self.llm.get_logits_from_input_ids(self.prompt.embeddings)
         after_llm = time.perf_counter()
         self.llm_time += after_llm - before_llm
-        self.logits.setAllLogits(raw_logits)
-        self.logits = self.machine.filterLogits(self.logits)
-        next_token = self.logits.selectNextToken()
-        self.machine.addToken(self.llm.decode([next_token]))
+        self.logits.set_all_logits(raw_logits)
+        self.logits = self.machine.filter_logits(self.logits)
+        next_token = self.logits.select_next_token()
+        self.machine.add_token(self.llm.decode([next_token]))
         self.prompt.append(next_token)
         self.total_tokens += 1
         return next_token

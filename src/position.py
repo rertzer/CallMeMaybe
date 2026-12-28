@@ -7,7 +7,7 @@ class Position(Enum):
     LAST = "last"
 
 
-def getPosition(index: int, length: int) -> Position:
+def get_position(index: int, length: int) -> Position:
     if index == 0:
         position = Position.FIRST
     elif index == length - 1:

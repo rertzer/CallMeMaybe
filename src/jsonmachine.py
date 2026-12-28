@@ -6,6 +6,7 @@ from .logits import Logits
 from . import state as st
 from .position import Position as PS
 from . import color as cl
+from .function import Function
 
 
 class MachineState(Enum):
@@ -25,13 +26,10 @@ MS = MachineState
 
 class JsonMachine(BaseModel):
     functions: FunctionsData
-    selected_function: str = ""
-    current_param: tuple[str, str] = ("", "")
+    selected_function: Function | None = None
     state: MachineState = MS.START
     chunk: str = ""
     prompt: str = ""
-    params: list[tuple[str, str]] = []
-    params_index: int = 0
     position: PS = PS.MIDDLE
     state_machine: st.State | None = None
     states: dict[MS, type[st.State]] = {
@@ -45,58 +43,64 @@ class JsonMachine(BaseModel):
         MS.PARAMS_END: st.StateParamsEnd,
     }
 
-    def filterLogits(self, logits: Logits) -> Logits:
+    def filter_logits(self, logits: Logits) -> Logits:
         if not self.state_machine:
-            cl.printCyan(f"SET STATE {self.state}")
+            cl.print_cyan(f"SET STATE {self.state}")
             self.state_machine = self.states[self.state]()
             self.state_machine.initialize(machine=self)
-        return self.state_machine.filterLogits(self.chunk, logits)
+        return self.state_machine.filter_logits(self.chunk, logits)
 
     def initialize(self, position: PS, prompt: str = ""):
-        self.selected_function = ""
-        self.current_param = ("", "")
+        if self.selected_function:
+            self.selected_function.reset()
+            self.selected_function = None 
         self.state: MachineState = MS.START
         self.state_machine = None
         self.chunk: str = ""
         self.prompt = prompt
-        self.params = []
-        self.params_index = 0
         self.position = position
 
-    def isLastParam(self) -> bool:
-        return self.params_index == len(self.params) - 1
+    def is_last_param(self) -> bool:
+        if self.selected_function:
+            return self.selected_function.is_last_parameter()
+        return True
 
-    def addToken(self, next_token: str) -> None:
+    def has_params(self) -> bool:
+        return bool(self.selected_function and len(self.selected_function.parameters) > 0)
+
+    def add_token(self, next_token: str) -> None:
         self.chunk += next_token
         assert isinstance(self.state_machine, st.State)
         if self.state_machine.complete(self.chunk):
-            self.nextState()
+            self.next_state()
 
-    def nextState(self) -> None:
+    def next_state(self) -> None:
         match self.state:
             case MS.START:
                 self.state = MS.NAME
             case MS.NAME:
-                self.setSelectedFunction()
+                self.set_selected_function()
                 self.state = MS.PARAMS_START
             case MS.PARAMS_START:
-                if len(self.params) == 0:
-                    self.state = MS.PARAMS_END
-                else:
+                if self.has_params():
                     self.state = MS.PARAM_KEY
+                else:
+                    self.state = MS.PARAMS_END
             case MS.PARAM_KEY:
-                self.state = MS(self.params[self.params_index][1])
+                if self.selected_function:
+                    self.state = MS(self.selected_function.get_parameter()[1])
             case (
                 MS.PARAM_STRING
                 | MS.PARAM_NUMBER
                 | MS.PARAM_BOOLEAN
             ):
-                self.params_index += 1
-                self.state = (
-                    MS.PARAM_KEY
-                    if self.params_index < len(self.params)
-                    else MS.PARAMS_END
-                )
+                if self.selected_function:
+                    self.state = (
+                        MS.PARAMS_END
+                        if self.selected_function.is_last_parameter()
+                        else MS.PARAM_KEY
+                    )
+                    self.selected_function.next_param()
             case MS.PARAMS_END:
                 self.state = MS.END
             case MS.END:
@@ -105,19 +109,9 @@ class JsonMachine(BaseModel):
         self.chunk = ""
         self.state_machine = None
 
-    def setSelectedFunction(self) -> None:
+    def set_selected_function(self) -> None:
         assert isinstance(self.state_machine, st.State)
-        func = self.functions[self.state_machine.getIndex()]
-        name = func["name"]
-        assert isinstance(name, str)
-        self.selected_function = name
-        self.setParams(func["parameters"])
-
-    def setParams(self, parameters: str | dict[str, Any]) -> None:
-        assert isinstance(parameters, dict)
-        for k, v in parameters.items():
-            assert isinstance(v, dict)
-            self.params.append((k, v["type"]))
+        self.selected_function = self.functions[self.state_machine.get_index()] 
 
     def finished(self) -> bool:
         return self.state == MS.END

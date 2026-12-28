@@ -284,18 +284,18 @@ class Logits(BaseModel):
     vocab: list[str] = Field(default_factory=set_vocab)
     TEMP: float = 1.0
 
-    def setAllLogits(self, logits: list[float]) -> None:
+    def set_all_logits(self, logits: list[float]) -> None:
         self.all_logits = np.array(logits[: len(self.vocab)])
 
-    def selectNextToken(self) -> int:
+    def select_next_token(self) -> int:
         self.softmax()
-        return self.pickNextToken()
+        return self.pick_next_token()
 
     def softmax(self):
         self.all_logits = np.exp(self.all_logits / self.TEMP)
         self.all_logits = self.all_logits / self.all_logits.sum()
 
-    def pickNextToken(self) -> int:
+    def pick_next_token(self) -> int:
         happy_number = random.random()
         cumul = 0
         for index, logit in enumerate(self.all_logits):

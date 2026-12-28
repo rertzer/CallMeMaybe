@@ -4,7 +4,7 @@ import sys
 from . import getdata as gd
 from .arguments import parse_arguments
 from .harness import Harness
-from .position import getPosition
+from .position import get_position
 import time
 
 start = time.perf_counter()
@@ -25,8 +25,8 @@ try:
     strings = (2, 3, 4, 5, 8, 9, 10)
     numbers = (0, 1, 6, 7)
     for index in range(len(inputs)):
-        harness.run(index, position=getPosition(index, len(inputs)))
-        output += harness.prompt.getAnswer()
+        harness.run(index, position=get_position(index, len(inputs)))
+        output += harness.prompt.get_answer()
 
     gd.save_data(files.output, output)
 except (

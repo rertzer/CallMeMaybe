@@ -19,7 +19,7 @@ class State(ABC, BaseModel):
     def initialize(self, machine: JsonMachine) -> None:
         pass
 
-    def filterLogits(self, chunk: str, logits: Logits) -> Logits:
+    def filter_logits(self, chunk: str, logits: Logits) -> Logits:
         assert isinstance(self.filter, ft.Filter)
         return self.filter.filter(chunk, logits)
 
@@ -28,17 +28,17 @@ class State(ABC, BaseModel):
             print(f"COMPLETE|{chunk}|{self.patterns[0]}|")
         return chunk == self.patterns[0]
 
-    def getIndex(self) -> int:
+    def get_index(self) -> int:
         return -1
 
 
 class StateStart(State):
     def initialize(self, machine: JsonMachine) -> None:
         self.position = machine.position
-        self.setPattern(machine.prompt)
+        self.set_pattern(machine.prompt)
         self.filter = ft.Filter(patterns=self.patterns)
 
-    def setPattern(self, prompt: str) -> None:
+    def set_pattern(self, prompt: str) -> None:
         pattern = f'\t{{\n\t\t"prompt": "{prompt}",\n\t\t"name": '
         if self.position == PS.FIRST:
             pattern = "[\n" + pattern
@@ -49,7 +49,7 @@ class StateNameValue(State):
     index: int = -1
 
     def initialize(self, machine: JsonMachine) -> None:
-        self.patterns = [f'"{func["name"]}",\n' for func in machine.functions]
+        self.patterns = [f'"{func.name}",\n' for func in machine.functions]
         self.filter = ft.Filter(patterns=self.patterns)
 
     def complete(self, chunk: str) -> bool:
@@ -59,7 +59,7 @@ class StateNameValue(State):
                 return True
         return False
 
-    def getIndex(self) -> int:
+    def get_index(self) -> int:
         return self.index
 
 
@@ -73,23 +73,25 @@ class StateParamKey(State):
     index: int = -1
 
     def initialize(self, machine: JsonMachine) -> None:
-        self.index = machine.params_index
-        pattern = f'"{machine.params[self.index][0]}": '
-        if machine.params[self.index][1] == "string":
-            pattern += '"'
-        self.patterns = [pattern]
-        self.filter = ft.Filter(patterns=self.patterns)
+        if machine.selected_function:
+            self.index = machine.selected_function.param_index
+            param = machine.selected_function.parameters[self.index]
+            pattern = f'"{param[0]}": '
+            if param[1] == "string":
+                pattern += '"'
+            self.patterns = [pattern]
+            self.filter = ft.Filter(patterns=self.patterns)
 
-    def getIndex(self) -> int:
+    def get_index(self) -> int:
         return self.index
 
 
 class StateParamValueNumber(State):
     def initialize(self, machine: JsonMachine) -> None:
-        stops = self.getStop(machine.isLastParam())
+        stops = self.get_stop(machine.is_last_param())
         self.filter = ft.FilterNumber(patterns=stops)
 
-    def getStop(self, last: bool) -> list[str]:
+    def get_stop(self, last: bool) -> list[str]:
         stop = ", "
         if last:
             stop = "}\n"
@@ -102,7 +104,7 @@ class StateParamValueNumber(State):
 
 class StateParamValueString(State):
     def initialize(self, machine: JsonMachine) -> None:
-        stops = self.getStop(machine.isLastParam())
+        stops = self.getStop(machine.is_last_param())
         self.filter = ft.FilterString(patterns=stops)
 
     def getStop(self, last: bool) -> list[str]:
@@ -118,7 +120,7 @@ class StateParamValueString(State):
 
 class StateParamValueBoolean(State):
     def initialize(self, machine: JsonMachine) -> None:
-        stop = self.getStop(machine.isLastParam())
+        stop = self.getStop(machine.is_last_param())
         self.patterns = ["true" + stop, "false" + stop]
         self.filter = ft.Filter(patterns=self.patterns)
 
@@ -137,13 +139,13 @@ class StateParamValueBoolean(State):
 
 class StateParamsEnd(State):
     def initialize(self, machine: JsonMachine) -> None:
-        self.setPatterns(machine)
+        self.set_patterns(machine)
         self.filter = ft.Filter(patterns=self.patterns)
 
-    def setPatterns(self, machine: JsonMachine) -> None:
+    def set_patterns(self, machine: JsonMachine) -> None:
         pattern = "\t},\n"
         if machine.position == PS.LAST:
             pattern = "\t}\n]\n"
-        if len(machine.params) == 0:
+        if machine.selected_function and len(machine.selected_function.parameters) == 0:
             pattern = "}\n" + pattern 
         self.patterns = [pattern] 

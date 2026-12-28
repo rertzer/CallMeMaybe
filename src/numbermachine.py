@@ -27,15 +27,15 @@ class NumberMachine(BaseModel):
     digits: frozenset[str] = frozenset("0123456789")
 
     @model_validator(mode="after")
-    def setProceed(self):
+    def set_proceed(self):
         if not self.proceed_dict:
             self.proceed_dict = {
-                NS.SIGN: self.proceedSign,
-                NS.FIRST_INTEGER: self.proceedFirstInteger,
-                NS.INTEGER: self.proceedInteger,
-                NS.DOT: self.proceedDot,
-                NS.FRACTIONAL: self.proceedFractional,
-                NS.STOP: self.proceedStop,
+                NS.SIGN: self.proceed_sign,
+                NS.FIRST_INTEGER: self.proceed_first_integer,
+                NS.INTEGER: self.proceed_integer,
+                NS.DOT: self.proceed_dot,
+                NS.FRACTIONAL: self.proceed_fractional,
+                NS.STOP: self.proceed_stop,
             }
         return self
 
@@ -44,11 +44,11 @@ class NumberMachine(BaseModel):
         self.status = NS.SIGN
         self.stop_index = 0
 
-    def isNumberPrefix(self, chunk: str) -> bool:
+    def is_number_prefix(self, chunk: str) -> bool:
         self.proceed(chunk)
         return self.status != NS.ERROR
 
-    def isNumber(self, chunk: str) -> bool:
+    def is_number(self, chunk: str) -> bool:
         self.proceed(chunk)
         return self.status == NS.FINISHED
 
@@ -62,21 +62,21 @@ class NumberMachine(BaseModel):
             self.current = self.current[1:]
             self.proceed_dict[self.status](item)
 
-    def proceedSign(self, item: str):
+    def proceed_sign(self, item: str):
         if item == "-":
             self.status = NS.FIRST_INTEGER
-        elif self.isDigit(item):
+        elif self.is_digit(item):
             self.status = NS.INTEGER
         else:
             self.status = NS.ERROR
 
-    def proceedFirstInteger(self, item: str):
-        if self.isDigit(item):
+    def proceed_first_integer(self, item: str):
+        if self.is_digit(item):
             self.status = NS.INTEGER
         else:
             self.status = NS.ERROR
 
-    def proceedInteger(self, item: str):
+    def proceed_integer(self, item: str):
         if item == ".":
             self.status = NS.DOT
         elif item == self.stop and not self.current:
@@ -84,20 +84,20 @@ class NumberMachine(BaseModel):
         elif not item.isdigit():
             self.status = NS.ERROR
 
-    def proceedDot(self, item: str):
+    def proceed_dot(self, item: str):
         if item.isdigit():
             self.status = NS.FRACTIONAL
         else:
             self.status = NS.ERROR
 
-    def proceedFractional(self, item: str):
+    def proceed_fractional(self, item: str):
         if item == self.stop[0]:
             self.status = NS.STOP
-            self.proceedStop(item)
+            self.proceed_stop(item)
         elif not item.isdigit():
             self.status = NS.ERROR
 
-    def proceedStop(self, item: str):
+    def proceed_stop(self, item: str):
         if self.stop_index == len(self.stop):
             self.status = NS.ERROR
         elif item == self.stop[self.stop_index]:
@@ -108,5 +108,5 @@ class NumberMachine(BaseModel):
         else:
             self.status = NS.ERROR
 
-    def isDigit(self, item: str) -> bool:
+    def is_digit(self, item: str) -> bool:
         return set(item) <= self.digits

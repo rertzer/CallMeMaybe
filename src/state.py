@@ -145,5 +145,5 @@ class StateParamsEnd(State):
         if machine.position == PS.LAST:
             pattern = "\t}\n]\n"
         if len(machine.params) == 0:
-            pattern = "}\n" + pattern 
-        self.patterns = [pattern] 
+            pattern = "}\n" + pattern
+        self.patterns = [pattern]

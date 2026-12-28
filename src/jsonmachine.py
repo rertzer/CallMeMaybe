@@ -86,11 +86,7 @@ class JsonMachine(BaseModel):
                     self.state = MS.PARAM_KEY
             case MS.PARAM_KEY:
                 self.state = MS(self.params[self.params_index][1])
-            case (
-                MS.PARAM_STRING
-                | MS.PARAM_NUMBER
-                | MS.PARAM_BOOLEAN
-            ):
+            case MS.PARAM_STRING | MS.PARAM_NUMBER | MS.PARAM_BOOLEAN:
                 self.params_index += 1
                 self.state = (
                     MS.PARAM_KEY

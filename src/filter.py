@@ -79,7 +79,9 @@ class FilterNumber(Filter):
     def filter(self, chunk: str, logits: Logits) -> Logits:
 
         for index, token in enumerate(logits.vocab):
-            if not set(token) <= self.ALLOWED or not self.number_machine.isNumberPrefix(
+            if not set(
+                token
+            ) <= self.ALLOWED or not self.number_machine.isNumberPrefix(
                 chunk + token
             ):
                 logits.all_logits[index] = -math.inf

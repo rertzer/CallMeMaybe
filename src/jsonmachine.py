@@ -80,7 +80,10 @@ class JsonMachine(BaseModel):
                 self.setSelectedFunction()
                 self.state = MS.PARAMS_START
             case MS.PARAMS_START:
-                self.state = MS.PARAM_KEY
+                if len(self.params) == 0:
+                    self.state = MS.PARAMS_END
+                else:
+                    self.state = MS.PARAM_KEY
             case MS.PARAM_KEY:
                 self.state = MS(self.params[self.params_index][1])
             case (

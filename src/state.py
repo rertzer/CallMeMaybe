@@ -137,11 +137,13 @@ class StateParamValueBoolean(State):
 
 class StateParamsEnd(State):
     def initialize(self, machine: JsonMachine) -> None:
-        self.setPatterns(machine.position == PS.LAST)
+        self.setPatterns(machine)
         self.filter = ft.Filter(patterns=self.patterns)
 
-    def setPatterns(self, last: bool) -> None:
-        if last:
-            self.patterns = ["\t}\n]\n"]
-        else:
-            self.patterns = ["\t},\n"]
+    def setPatterns(self, machine: JsonMachine) -> None:
+        pattern = "\t},\n"
+        if machine.position == PS.LAST:
+            pattern = "\t}\n]\n"
+        if len(machine.params) == 0:
+            pattern = "}\n" + pattern 
+        self.patterns = [pattern] 

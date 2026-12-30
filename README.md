@@ -8,6 +8,12 @@ Constrained decoding is used to guarantee valid JSON output, achieving near-perf
 
 ### Summary
 
+### Qwen
+
+- [Qwen3 0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
+- [Qwen3 Technical Report](https://arxiv.org/html/2505.09388v1#bib.bib70)
+- [Qwen3 Embeddings](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)
+
 ### Coding Rules
 
 The project is written in Python following the flake8 standard. The code include type hints. Comments are done following PEP 257 (Google Style). All classes use pydantic for validation.

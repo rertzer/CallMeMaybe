@@ -50,7 +50,7 @@ PROMPT:
 
     def get_answer(self) -> str:
         return (
-            self.llm.decode(self.embeddings[self.answer_start :])
+            self.llm.decode(self.embeddings[self.answer_start:])
             if len(self.embeddings) > self.answer_start
             else ""
         )

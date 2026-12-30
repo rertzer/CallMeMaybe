@@ -1,9 +1,7 @@
 import time
-from typing import Any
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
-from pydantic import model_validator
 from llm_sdk import Small_LLM_Model as SLM
 from .logits import Logits
 from .getdata import InputData
@@ -28,26 +26,28 @@ class Harness(BaseModel):
     total_tokens: int = 0
     llm_time: float = 0.0
 
-    @model_validator(mode="before")
     @classmethod
-    def initialize_machine(cls, data: dict[str, Any]) -> dict[str, Any]:
-        data = data.copy()
+    def create(cls, inputs: InputData, functions: FunctionsData) -> "Harness":
+        llm = SLM()
 
-        functions = data["functions"]
-        llm = data.get("llm", SLM())
-        data["llm"] = llm
-        data.setdefault("machine", JsonMachine(functions=functions))
-        data.setdefault("prompt", Prompt(llmd=llm, functions=functions))
-        return data
+        return cls(
+            inputs=inputs,
+            functions=functions,
+            llm=llm,
+            machine=JsonMachine(functions=functions),
+            prompt=Prompt(llm=llm, functions=functions),
+        )
 
-    def run(self, index: int = 0, position: PS = PS.MIDDLE):
+    def run(self, index: int = 0, position: PS = PS.MIDDLE) -> None:
         self.position = position
         prompt = self.inputs[index]["prompt"]
         self.answer_prompt(prompt)
 
-    def answer_prompt(self, prompt: str):
+    def answer_prompt(self, prompt: str) -> None:
         self.prompt.set_prompt(prompt)
-        self.machine.initialize(position=self.position, prompt=self.prompt.get_prompt())
+        self.machine.initialize(
+            position=self.position, prompt=self.prompt.get_prompt()
+        )
 
         count = 0
         while not self.machine.finished() and count < 102:
@@ -70,6 +70,6 @@ class Harness(BaseModel):
         self.total_tokens += 1
         return next_token
 
-    def getStats(self):
+    def getStats(self) -> None:
         print(f"Number of tokens: {self.total_tokens}")
         print(f"llm time: {self.llm_time: .3f} seconds")

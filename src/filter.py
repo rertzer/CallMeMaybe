@@ -1,7 +1,5 @@
 import math
-from typing import Any
 from pydantic import BaseModel
-from pydantic import model_validator
 from .logits import Logits
 from .numbermachine import NumberMachine
 
@@ -10,7 +8,7 @@ class Filter(BaseModel):
     patterns: list[str]
     logits: Logits | None = None
 
-    def filter(self, chunk: str, logits: Logits) -> Logits:
+    def filter(self: "Filter", chunk: str, logits: Logits) -> Logits:
         return self.filter_string(chunk, logits)
 
     def filter_string(self, chunk: str, logits: Logits) -> Logits:
@@ -66,21 +64,20 @@ class FilterNumber(Filter):
     number_machine: NumberMachine
     ALLOWED: frozenset[str]
 
-    @model_validator(mode="before")
     @classmethod
-    def initialize_machine(cls, data: dict[str, Any]) -> dict[str, Any]:
-        if "number_machine" not in data:
-            data["number_machine"] = NumberMachine(stop=data["patterns"][0])
-        if "ALLOWED" not in data:
-            data["ALLOWED"] = set("-0123456789." + data["patterns"][0])
-
-        return data
+    def create(cls, patterns: list[str]) -> "FilterNumber":
+        return cls(
+            patterns=patterns,
+            number_machine=NumberMachine(stop=patterns[0]),
+            ALLOWED=frozenset("-0123456789." + patterns[0]),
+        )
 
     def filter(self, chunk: str, logits: Logits) -> Logits:
 
         for index, token in enumerate(logits.vocab):
-            if not set(token) <= self.ALLOWED or not self.number_machine.is_number_prefix(
-
+            if not set(
+                token
+            ) <= self.ALLOWED or not self.number_machine.is_number_prefix(
                 chunk + token
             ):
                 logits.all_logits[index] = -math.inf

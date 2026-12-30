@@ -89,7 +89,7 @@ class StateParamKey(State):
 class StateParamValueNumber(State):
     def initialize(self, machine: JsonMachine) -> None:
         stops = self.get_stop(machine.is_last_param())
-        self.filter = ft.FilterNumber(patterns=stops)
+        self.filter = ft.FilterNumber.create(patterns=stops)
 
     def get_stop(self, last: bool) -> list[str]:
         stop = ", "
@@ -146,7 +146,9 @@ class StateParamsEnd(State):
         pattern = "\t},\n"
         if machine.position == PS.LAST:
             pattern = "\t}\n]\n"
-        if machine.selected_function and len(machine.selected_function.parameters) == 0:
-            pattern = "}\n" + pattern 
-        self.patterns = [pattern] 
-
+        if (
+            machine.selected_function
+            and len(machine.selected_function.parameters) == 0
+        ):
+            pattern = "}\n" + pattern
+        self.patterns = [pattern]

@@ -21,7 +21,7 @@ output = ""
 try:
     inputs = gd.get_inputs(files.input)
     functions = gd.get_functions(files.functions_definition)
-    harness = Harness(inputs=inputs, functions=functions)
+    harness = Harness.create(inputs=inputs, functions=functions)
     strings = (2, 3, 4, 5, 8, 9, 10)
     numbers = (0, 1, 6, 7)
     for index in range(len(inputs)):

@@ -1,4 +1,3 @@
-from typing import Any
 from pydantic import BaseModel
 from enum import Enum
 from .getdata import FunctionsData
@@ -50,10 +49,10 @@ class JsonMachine(BaseModel):
             self.state_machine.initialize(machine=self)
         return self.state_machine.filter_logits(self.chunk, logits)
 
-    def initialize(self, position: PS, prompt: str = ""):
+    def initialize(self, position: PS, prompt: str = "") -> None:
         if self.selected_function:
             self.selected_function.reset()
-            self.selected_function = None 
+            self.selected_function = None
         self.state: MachineState = MS.START
         self.state_machine = None
         self.chunk: str = ""
@@ -66,7 +65,10 @@ class JsonMachine(BaseModel):
         return True
 
     def has_params(self) -> bool:
-        return bool(self.selected_function and len(self.selected_function.parameters) > 0)
+        return bool(
+            self.selected_function
+            and len(self.selected_function.parameters) > 0
+        )
 
     def add_token(self, next_token: str) -> None:
         self.chunk += next_token
@@ -89,11 +91,7 @@ class JsonMachine(BaseModel):
             case MS.PARAM_KEY:
                 if self.selected_function:
                     self.state = MS(self.selected_function.get_parameter()[1])
-            case (
-                MS.PARAM_STRING
-                | MS.PARAM_NUMBER
-                | MS.PARAM_BOOLEAN
-            ):
+            case MS.PARAM_STRING | MS.PARAM_NUMBER | MS.PARAM_BOOLEAN:
                 if self.selected_function:
                     self.state = (
                         MS.PARAMS_END
@@ -112,7 +110,7 @@ class JsonMachine(BaseModel):
 
     def set_selected_function(self) -> None:
         assert isinstance(self.state_machine, st.State)
-        self.selected_function = self.functions[self.state_machine.get_index()] 
+        self.selected_function = self.functions[self.state_machine.get_index()]
 
     def finished(self) -> bool:
         return self.state == MS.END

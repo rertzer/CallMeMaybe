@@ -291,7 +291,7 @@ class Logits(BaseModel):
         self.softmax()
         return self.pick_next_token()
 
-    def softmax(self):
+    def softmax(self) -> None:
         self.all_logits = np.exp(self.all_logits / self.TEMP)
         self.all_logits = self.all_logits / self.all_logits.sum()
 

@@ -9,7 +9,6 @@ type FuncData = dict[str, str | dict[str, Any]]
 type FunctionsData = list[Function]
 
 
-
 def is_list_of_dicts(data: object) -> TypeGuard[list[dict[str, Any]]]:
     if not isinstance(data, list):
         return False
@@ -87,7 +86,7 @@ def validate_function_item(item: dict[str, Any]) -> bool:
 
 def get_functions(filename: str) -> FunctionsData:
     data = get_data_json(filename)
-    functions :list[Function] = []
+    functions: list[Function] = []
     if not is_list_of_dicts(data):
         raise ValueError("Invalid functions file format")
 
@@ -98,11 +97,10 @@ def get_functions(filename: str) -> FunctionsData:
         func.name = item["name"]
         func.description = item["description"]
         for k, v in item["parameters"].items():
-            assert isinstance(v, dict)
             func.parameters.append((k, v["type"]))
         func.returns = item["returns"]["type"]
         functions.append(func)
-    return functions 
+    return functions
 
 
 def save_data(filename: str, data: str) -> None:

@@ -21,7 +21,7 @@ debug:
 clean:
 	rm -rf llm_sdk/__pycache__
 	rm -rf src/__pycache__
-	# rm -rf .mypy_cache
+	rm -rf .mypy_cache
 	
 lint:
 	flake8 src/ 

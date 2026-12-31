@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 from llm_sdk import Small_LLM_Model as SLM
+from . import color as CL
 from .logits import Logits
 from .getdata import InputData
 from .getdata import FunctionsData
@@ -41,6 +42,8 @@ class Harness(BaseModel):
     def run(self, index: int = 0, position: PS = PS.MIDDLE) -> None:
         self.position = position
         prompt = self.inputs[index]["prompt"]
+        print(f"{CL.BLACK}{CL.BG_BRIGHT_GREEN}PROMPT:{CL.RESET}")
+        print(f"{CL.BRIGHT_GREEN}{prompt}{CL.RESET}")
         self.answer_prompt(prompt)
 
     def answer_prompt(self, prompt: str) -> None:
@@ -52,10 +55,10 @@ class Harness(BaseModel):
         count = 0
         while not self.machine.finished() and count < 102:
             token = self.get_next_token()
-            print(f"{count}, Token id:{token}", end="\t")
-            print(f"|{self.llm.decode([token])}|")
+            print(f"{count}, Token id:{token}, proba: {self.logits.getValue(token)}", end="\t")
+            print(f"{CL.MAGENTA}|{CL.YELLOW}{self.llm.decode([token])}{CL.MAGENTA}|{CL.RESET}")
             count += 1
-        print(f"ANSWER: |{self.prompt.get_answer()}|")
+        print(f"{CL.BLACK}{CL.BG_BRIGHT_CYAN}ANSWER:{CL.RESET} {CL.MAGENTA}|{CL.BRIGHT_CYAN}{self.prompt.get_answer()}{CL.MAGENTA}|{CL.RESET}\n")
 
     def get_next_token(self) -> int:
         before_llm = time.perf_counter()

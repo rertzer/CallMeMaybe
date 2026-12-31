@@ -284,6 +284,9 @@ class Logits(BaseModel):
     vocab: list[str] = Field(default_factory=set_vocab)
     TEMP: float = 1.0
 
+    def getValue(self,index: int) -> float:
+        return self.all_logits[index]
+
     def set_all_logits(self, logits: list[float]) -> None:
         self.all_logits = np.array(logits[: len(self.vocab)])
 

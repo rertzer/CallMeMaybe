@@ -4,7 +4,7 @@ from .getdata import FunctionsData
 from .logits import Logits
 from . import state as st
 from .position import Position as PS
-from . import color as cl
+from . import color as CL
 from .function import Function
 
 
@@ -44,7 +44,7 @@ class JsonMachine(BaseModel):
 
     def filter_logits(self, logits: Logits) -> Logits:
         if not self.state_machine:
-            cl.print_cyan(f"SET STATE {self.state}")
+            print(f"{CL.BRIGHT_MAGENTA}SET STATE {self.state}{CL.RESET}")
             self.state_machine = self.states[self.state]()
             self.state_machine.initialize(machine=self)
         return self.state_machine.filter_logits(self.chunk, logits)

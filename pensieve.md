@@ -561,3 +561,16 @@ By default, the program will read input from `data/input/` and write output to `
 - Support for complex nested function arguments
 - Public implementation of encode and decode ?
 - Demonstration of how encoding and decoding integrate with constrained methods
+
+# PREFERED TOKENS
+
+| case               | token id | token   | proba    |
+| ------------------ | -------- | ------- | -------- |
+| JSON start         | 515      | `{\n`   | 0.901    |
+| prompt key start   | 1        | `"`     | 0.9092   |
+| prompt key end     | 788      | `":`    | 0.999998 |
+| prompt value start | 330      | ` "`    | 0.999996 |
+| prompt value end   | 756      | `",\n`  | 0.9998   |
+| name key start     | 31486    | `"name` | 0.998    |
+
+Parameters: `"` `parameters` `":` ` {` `name` `":` ` "` `sh` `rek` `"}\n`

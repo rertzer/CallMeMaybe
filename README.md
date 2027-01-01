@@ -8,7 +8,87 @@ Constrained decoding is used to guarantee valid JSON output, achieving near-perf
 
 ### Summary
 
+This project implements a function calling tool levearging a small LLM, Qwen3-06B, and constrained decoding in order to output JSON formated function calls, given a natural language prompt. Functions are selected from a list which is not hard coded but provided at the same time as the prompts. The LLM not only selects the appropriate function but also extracts the arguments and format them accordingly to their type.
+
+Prompts and Function definitions must be provided as JSON files. The generated function calls are saved in a JSON file.
+
+## How it works
+
+### Initialization
+
+0. System prompt is build based on the functions description and encoded as a token list
+   0.5. StateMachine is initialized
+
+### Prompt Encoding
+
+1. Prompt is sent to the Harness
+2. The Harness encode the prompt as a list of tokens and merge it with the predefined system prompt
+
+### Generation Loop
+
+3. The tokens are sent to the LLM and raw logits are retrieved.
+4. Logits are filtered based on the tokens and the JsonMachine State
+5. Softmax function is applied to the logits in order to get a probablility distribution
+6. The next token is randomly choosen based on the computed probability distribution
+7. The choosen token is append to the tokens list
+8. The JsonMachine state is updated accordingly
+9. Unless we reached the FINISHED state, the generation loop is repeated.
+
+### Tokenization
+
+To be processed by an LLM, text must first be broken down into smaller units called tokens. A token can range in size from a single character to a complete word. Each token is drawn from a finite vocabulary and is associated with an embedding: a vector of real numbers learned during the model's training. These embeddings provide the numerical representations that allow the LLM to interpret and work with text.
+
+TODO: add example from Salambo.
+
+#### Byte-pair encoding (BPE)
+
+BPE is a data compression algorithm used to create a token vocabulary from a training corpus. It proceed as follow:
+
+1. Start with the base units (characters or bytes).
+2. Find the most frequent pair.
+3. Add the merged top pair as new token.
+4. Repeat untill the desired vocabulary size is reached.
+
+#### Byte Level encoding
+
+Modern LLMs are trained on very large multilingual corpuses which possibly span the whole 172,808 Unicode characters set. That number is already of the size order of our vocabulary and make tokenization impossible. That is why bytes are used as base units instead of characters, leading to a set of only 256 base units.
+
+Now, the problem is that many bytes do not have a printable ASCII or Unicode associated character. GPT-2 tokenizer solve the problem by making a conversion that associates each byte to a printable Unicode character. For example, the bell `\b` is represented by `ć` and the space ` ` by `Ġ`.
+
+### Logits
+
+After unembedding, the model produces numerical scores for each token in the vocabulary, reflecting prediction for the expected next token. Those raw scores are named logits.
+
+In order to select the next token, logits have to be transformed into a probability distribution. This is done by applying the softmax function.
+
+#### Temperature
+
+A parameter, T, named the temperature, allow to alter the probability distribution. A low temperature make the distribution more sharp and favors the highest logits values whereas a high temperature give a smoother distribution and allow more imaginative outputs.
+
+The name temperature comes from statistical mechanics. The softmax function beeing, up to the sign, identical to the Bolzmann distribution (That gives the probablility of a certain state depending on the state's energy and temperature of the system).
+
+$$
+softmax(z_i) = \frac{\exp{\frac{z_i}{T}}}{\sum_{j=1}^N \left( \frac{\exp{z_j}}{T}\right)}
+$$
+
+with:
+
+- $z_i$ the $i^{th}$ token logit
+- $N$ the vocabulary size
+- $T$ the temperature
+
+Here we use a temperature of 0.6 in order to get reliable results. A too low temperature results in repetitive soliloquy, a too high in unreliable results.
+
+### Constrained Decoding
+
+Here we want to force the LLM output to follow a given pattern. In order to achive that we can modifiy the logits the LLM outputs. By setting to -∞ the logits corresponding to unwanted tokens we ensure that the softmax function will give them a null probability.
+
 ### Qwen
+
+#### Tokens and embeddings
+
+Qwen3-0.6B uses the GPT-2 tokenization method with byte-level BPE. The vocabulary size is around 146,000 characters.
+Embeddings are of size 1024 and use BF16 encoding. The same matrix is used for embedding and unembedding (Tie embedding).
 
 - [Qwen3 0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
 - [Qwen3 Technical Report](https://arxiv.org/html/2505.09388v1#bib.bib70)
@@ -16,9 +96,11 @@ Constrained decoding is used to guarantee valid JSON output, achieving near-perf
 
 ### Coding Rules
 
-The project is written in Python following the flake8 standard. The code include type hints. Comments are done following PEP 257 (Google Style). All classes use pydantic for validation.
+The project is written in Python following PEP 8 style guide. It includes type hints (PEP 484) and omments following PEP 257 (Google Style). All classes use pydantic for validation.
 
-Notice that the llm_sdk package, provided by 42, do not use pydantic.
+Compliance with these rules is checked by the following commands: `flake8` and `mypy --strict`.
+
+Notice that the llm_sdk package, provided by 42, do not necessarily follow those rules.
 
 ## Instructions
 
@@ -151,6 +233,10 @@ Caches may be cleand with `make clean`
 Linter can be run with `make lint` or `make lint-strict`
 
 ## Resources
+
+### Courses
+
+- [Bye-Pair Encoding tokenization](https://huggingface.co/learn/llm-course/chapter6/5)
 
 ### Lectures on LLM
 
